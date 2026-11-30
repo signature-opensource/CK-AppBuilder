@@ -186,11 +186,12 @@ static class AppContextAspects
             monitor.Error( $"The {kind} '{name}' ('{type.CSharpName}') must implement {typeof( T ).Name}: its Apply is what it does." );
             return false;
         }
-        // The model of the aspect ([Configuration<TModel>]), if any.
-        var modelType = type.Type.GetCustomAttributes( inherit: false )
-                                 .Select( a => a.GetType() )
-                                 .FirstOrDefault( t => t.IsGenericType && t.GetGenericTypeDefinition() == typeof( ConfigurationAttribute<> ) )
-                                 ?.GetGenericArguments()[0];
+        // The model of the aspect (designated by its constructor), if any.
+        if( !ConfigurationOwner.TryGet( type.Type, out var modelType, out _, out var ownerError ) )
+        {
+            monitor.Error( $"Invalid configuration of the {kind} '{name}'. {ownerError}" );
+            return false;
+        }
         // The constructor: its optional section (or its model) and its optional options.
         var ctors = type.Type.GetConstructors();
         var parameters = ctors.Length == 1 ? ctors[0].GetParameters() : null;

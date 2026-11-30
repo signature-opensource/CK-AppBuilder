@@ -67,7 +67,6 @@ public sealed class ModeledAspectConfiguration
 }
 
 [AppAspect( "Modeled", TypeActivation.Optional )]
-[Configuration<ModeledAspectConfiguration>]
 public sealed class ModeledAppAspect : IAppAspectApply
 {
     public static ModeledAppAspect? Last;

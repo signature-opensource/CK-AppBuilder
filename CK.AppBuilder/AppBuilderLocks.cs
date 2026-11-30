@@ -36,7 +36,7 @@ static class AppBuilderLocks
         {
             if( g.IsUnifiedPure ) continue;
             var apps = configuration.Apps.Where( a => g.Configurations.Contains( a.BinPathConfiguration ) ).ToList();
-            // The sections of the App singletons and their run values ([ConfigurationSection], [ConfigurationLevel( Run )]).
+            // The sections of the App singletons and their run values ([ConfigurationSection], [Run]).
             bool success = true;
             foreach( var t in g.ConfiguredTypes.AllTypes )
             {
