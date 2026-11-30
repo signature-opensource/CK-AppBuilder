@@ -23,7 +23,7 @@ static class AppBuilderLocks
                             AppContextConfiguration configuration,
                             BinPathTypeGroup.Result sets,
                             IReadOnlyList<IAppBuilderContributor> contributors,
-                            BuildSecrets? secrets = null,
+                            BuildSecrets? buildSecrets = null,
                             CentralConfiguration? central = null,
                             NormalizedPath builderFolder = default,
                             IReadOnlyList<CentralDeployment>? deployments = null,
@@ -80,7 +80,7 @@ static class AppBuilderLocks
                 }
             }
         }
-        if( !configuration.ApplyLocks( monitor, a => byApp.GetValueOrDefault( a ) ?? [], secrets )
+        if( !configuration.ApplyLocks( monitor, a => byApp.GetValueOrDefault( a ) ?? [], buildSecrets )
             || !configuration.CheckSecrets( monitor, a => secretsByApp.GetValueOrDefault( a ) ?? [] ) )
         {
             return false;
