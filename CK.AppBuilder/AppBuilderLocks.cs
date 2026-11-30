@@ -37,7 +37,8 @@ static class AppBuilderLocks
         {
             if( g.IsUnifiedPure ) continue;
             var apps = configuration.Apps.Where( a => g.Configurations.Contains( a.BinPathConfiguration ) ).ToList();
-            // The sections of the App singletons and their run values ([ConfigurationSection], [Run]).
+            // The sections of the App singletons ("Singletons:X", [ConfigurationSection]), their run values ([Run]) and the
+            // Compile values of their model (burnt).
             bool success = true;
             foreach( var t in g.ConfiguredTypes.AllTypes )
             {
@@ -47,10 +48,12 @@ static class AppBuilderLocks
                     success = false;
                     continue;
                 }
+                var sectionPath = $"{AppContextConfiguration.SingletonsKey}:{section}";
                 foreach( var a in apps )
                 {
-                    a.DeclareInitSection( section );
-                    foreach( var p in runProperties ) a.DeclareRunValue( p.Path );
+                    a.DeclareInitSection( sectionPath );
+                    foreach( var p in runProperties ) a.DeclareRunValue( p.ConfigurationPath );
+                    success &= SingletonCompileValues.Burn( monitor, a, t.Type, section, sectionPath );
                 }
             }
             if( !success ) return false;

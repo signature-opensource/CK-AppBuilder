@@ -10,13 +10,13 @@ using System.Reflection;
 namespace CK.Setup;
 
 /// <summary>
-/// Finds the aspects (<see cref="AppContextAspectAttribute"/>, <see cref="AppAspectAttribute"/>) in the type sets of the
-/// Apps, creates them from their section of "ckonf.json" (with their options: <see cref="AppAspectOptionAttribute"/>,
-/// <see cref="AppContextAspectOptionAttribute"/>) and applies them, before the contributors run.
+/// Finds the AppContext aspects (<see cref="AppContextAspectAttribute"/>) in the type sets of the Apps, creates them from
+/// their section of "ckonf.json" (the root "Aspects", with their options: <see cref="AppContextAspectOptionAttribute"/>)
+/// and applies them, before the contributors run.
 /// </summary>
 static class AppContextAspects
 {
-    const string _optionAttributeHint = "[AppAspectOption] for the options of an App aspect, [AppContextAspectOption] for the options of an AppContext aspect";
+    const string _optionAttributeHint = "[AppContextAspectOption] for the options of an AppContext aspect";
 
     // An ordered option of an aspect, as the selection sees it.
     sealed record AspectOption( OrderedConfigurableOption Ordered ) : IConfigurationOption
@@ -31,21 +31,18 @@ static class AppContextAspects
     {
         using var _ = monitor.OpenInfo( "Applying the aspects." );
         var builderAspects = new Dictionary<string, (ICachedType Type, IConfigurableTypeAttribute Attribute, List<AppConfiguration> Apps)>( StringComparer.OrdinalIgnoreCase );
-        var appAspects = new Dictionary<AppConfiguration, Dictionary<string, (ICachedType Type, IConfigurableTypeAttribute Attribute)>>();
-        // The options of the aspects: the AppContext aspects take the options of all the groups, an App aspect the ones of its group.
+        // The options of the aspects: the AppContext aspects take the options of all the groups.
         var allOptions = new List<ConfigurableOptionModel>();
-        var appOptions = new Dictionary<AppConfiguration, List<ConfigurableOptionModel>>();
         bool success = true;
         foreach( var g in sets.Groups )
         {
             if( g.IsUnifiedPure ) continue;
             var apps = context.Apps.Where( a => g.Configurations.Contains( a.BinPathConfiguration ) ).ToList();
-            if( !ConfigurableOptions.TryCollect( monitor, g.ConfigurableTypes, [typeof( IAppAspect ), typeof( IAppContextAspect )], _optionAttributeHint, out var options ) )
+            if( !ConfigurableOptions.TryCollect( monitor, g.ConfigurableTypes, [typeof( IAppContextAspect )], _optionAttributeHint, out var options ) )
             {
                 success = false;
             }
             allOptions.AddRange( options.Where( o => !allOptions.Any( k => k.Type == o.Type ) ) );
-            foreach( var a in apps ) appOptions[a] = options;
             foreach( var t in g.ConfigurableTypes )
             {
                 if( !t.TryGetConfigurableType( monitor, out var attr ) || attr == null || attr is IConfigurableOptionAttribute ) continue;
@@ -65,19 +62,6 @@ static class AppContextAspects
                         known.Apps.AddRange( apps.Where( a => !known.Apps.Contains( a ) ) );
                     }
                 }
-                else if( attr is AppAspectAttribute )
-                {
-                    foreach( var a in apps )
-                    {
-                        if( !appAspects.TryGetValue( a, out var forApp ) ) appAspects.Add( a, forApp = new( StringComparer.OrdinalIgnoreCase ) );
-                        if( forApp.TryGetValue( attr.Name, out var known ) && known.Type != t )
-                        {
-                            monitor.Error( $"The App aspect name '{attr.Name}' of {a} is declared by '{known.Type.CSharpName}' and '{t.CSharpName}': a name is unique." );
-                            success = false;
-                        }
-                        else forApp[attr.Name] = (t, attr);
-                    }
-                }
             }
         }
         if( !success ) return false;
@@ -85,7 +69,7 @@ static class AppContextAspects
         var architecture = new Dictionary<AppConfiguration, System.Text.StringBuilder>();
         foreach( var (name, (type, attr, apps)) in builderAspects.OrderBy( kv => kv.Key, StringComparer.OrdinalIgnoreCase ) )
         {
-            if( !TryCreate<IAppContextAspectApply>( monitor, context, sets.TypeCache, "AppContext aspect", name, type, attr, context.Aspects, allOptions, t => FindMissingAspect( t, null ), out var aspect, out var architectureSection ) )
+            if( !TryCreate( monitor, context, sets.TypeCache, name, type, attr, allOptions, FindMissingAspect, out var aspect, out var architectureSection ) )
             {
                 success = false;
                 continue;
@@ -95,23 +79,6 @@ static class AppContextAspects
             using( monitor.OpenTrace( $"AppContext aspect '{name}' ('{type.CSharpName}') for {apps.Select( a => a.ToString() ).Concatenate()}." ) )
             {
                 success &= Call( monitor, name, () => aspect.Apply( monitor, context, apps ) );
-            }
-        }
-        foreach( var (app, aspects) in appAspects.OrderBy( kv => kv.Key.Name, StringComparer.OrdinalIgnoreCase ) )
-        {
-            foreach( var (name, (type, attr)) in aspects.OrderBy( kv => kv.Key, StringComparer.OrdinalIgnoreCase ) )
-            {
-                if( !TryCreate<IAppAspectApply>( monitor, context, sets.TypeCache, $"App aspect of {app}", name, type, attr, app.Aspects, appOptions.GetValueOrDefault( app ) ?? [], t => FindMissingAspect( t, app ), out var aspect, out var architectureSection ) )
-                {
-                    success = false;
-                    continue;
-                }
-                if( aspect == null ) continue;
-                Describe( architecture, app, architectureSection );
-                using( monitor.OpenTrace( $"App aspect '{name}' ('{type.CSharpName}') of {app}." ) )
-                {
-                    success &= Call( monitor, name, () => aspect.Apply( monitor, context, app ) );
-                }
             }
         }
         foreach( var (app, b) in architecture ) app.AddArchitecture( "The aspects", b.ToString() );
@@ -125,22 +92,15 @@ static class AppContextAspects
             b.Append( description );
         }
 
-        // An option of an aspect can require an aspect (its level or above: an AppContext aspect, an App aspect of its App):
-        // "only with it", the required aspect must be present. Names the missing one, null when it is present.
-        string? FindMissingAspect( Type required, AppConfiguration? app )
+        // An option of an aspect can require an AppContext aspect: "only with it", the required aspect must be present.
+        // Names the missing one, null when it is present.
+        string? FindMissingAspect( Type required )
         {
             foreach( var (name, (type, attr, _)) in builderAspects )
             {
                 if( required.IsAssignableFrom( type.Type ) ) return IsPresent( context.Aspects, attr ) ? null : $"the AppContext aspect '{name}'";
             }
-            if( app != null && appAspects.TryGetValue( app, out var forApp ) )
-            {
-                foreach( var (name, (type, attr)) in forApp )
-                {
-                    if( required.IsAssignableFrom( type.Type ) ) return IsPresent( app.Aspects, attr ) ? null : $"the App aspect '{name}'";
-                }
-            }
-            return $"'{required.ToCSharpName()}' (not an aspect of {(app != null ? app.ToString() : "the builder")})";
+            return $"'{required.ToCSharpName()}' (not an aspect of the builder)";
         }
     }
 
@@ -149,28 +109,27 @@ static class AppContextAspects
 
     // The aspect is present when its key is declared (true or its section) or when it is not optional, unless its key is
     // false (an error for a Required one). Returns false on error, the aspect is null when it is not present.
-    static bool TryCreate<T>( IActivityMonitor monitor,
-                              AppBuilderContext context,
-                              GlobalTypeCache typeCache,
-                              string kind,
-                              string name,
-                              ICachedType type,
-                              IConfigurableTypeAttribute attr,
-                              AppAspects aspects,
-                              IReadOnlyList<ConfigurableOptionModel> options,
-                              Func<Type, string?> findMissingAspect,
-                              out T? aspect,
-                              out string? architectureSection ) where T : class
+    static bool TryCreate( IActivityMonitor monitor,
+                           AppBuilderContext context,
+                           GlobalTypeCache typeCache,
+                           string name,
+                           ICachedType type,
+                           IConfigurableTypeAttribute attr,
+                           IReadOnlyList<ConfigurableOptionModel> options,
+                           Func<Type, string?> findMissingAspect,
+                           out IAppContextAspectApply? aspect,
+                           out string? architectureSection )
     {
+        const string kind = "AppContext aspect";
         aspect = null;
         architectureSection = null;
-        var section = aspects.TryGetAspect( name );
+        var section = context.Aspects.TryGetAspect( name );
         // The presence rule, shared with the engine (the handlers that read the configuration of a configurable type).
         if( !ConfigurableTypePresence.TryGetPresence( monitor, section, attr.Activation, kind, name, out var isPresent ) ) return false;
         if( !isPresent ) return true;
-        if( !typeof( T ).IsAssignableFrom( type.Type ) )
+        if( !typeof( IAppContextAspectApply ).IsAssignableFrom( type.Type ) )
         {
-            monitor.Error( $"The {kind} '{name}' ('{type.CSharpName}') must implement {typeof( T ).Name}: its Apply is what it does." );
+            monitor.Error( $"The {kind} '{name}' ('{type.CSharpName}') must implement {nameof( IAppContextAspectApply )}: its Apply is what it does." );
             return false;
         }
         // The model of the aspect (designated by its constructor), if any.
@@ -274,10 +233,10 @@ static class AppContextAspects
                                             : modelType != null && p.ParameterType == modelType ? model : createdOptions ).ToArray();
         try
         {
-            aspect = (T)ctors[0].Invoke( args );
+            aspect = (IAppContextAspectApply)ctors[0].Invoke( args );
             // Its description in the "architecture.md" of the hosts: its package, its options, its model (the defaults marked).
             var d = new System.Text.StringBuilder();
-            d.Append( "### " ).Append( typeof( T ) == typeof( IAppContextAspectApply ) ? "AppContext aspect" : "App aspect" ).Append( " `" ).Append( name ).Append( '`' ).Append( '\n' ).Append( '\n' )
+            d.Append( "### " ).Append( kind ).Append( " `" ).Append( name ).Append( '`' ).Append( '\n' ).Append( '\n' )
              .Append( "Package: `" ).Append( type.Type.Assembly.GetName().Name ).Append( '`' ).Append( '\n' );
             if( selectedNames.Count > 0 ) d.Append( '\n' ).Append( "Options: " ).Append( string.Join( ", ", selectedNames.Select( n => $"`{n}`" ) ) ).Append( '\n' );
             if( model != null && ConfigurationModelDescription.TryGet( model.GetType(), out var modelDescription, out _ ) )

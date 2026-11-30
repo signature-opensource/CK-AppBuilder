@@ -7,8 +7,9 @@ and the aspects that apply to all of them), whose `Program.cs` is one line:
 return await CK.Setup.CKomposableAppBuilder.RunAsync();
 ```
 
-The Builder reads its `ckonf.json` (the Apps of its AppContext and their aspects), computes the type sets of its Apps, applies the
-aspects found in them, runs the contributors of the engines it references, then the engine (that reuses the analysis
+The Builder reads its `ckonf.json` (the Apps of its AppContext and its aspects), computes the type sets of its Apps, applies the
+AppContext aspects found in them, runs the contributors of the engines it references, applies the restrictions (and burns
+the `[Compile]` values of the singletons of each App, in its `"Singletons"`), then the engine (that reuses the analysis
 of the assemblies), and writes the `appsettings.json` of the hosts: the `ckonf.json`, its projections and the
 contributors' contract are described in [the App builder model](https://github.com/signature-opensource/CK-ResourceSpace/blob/stable/CK.Engine.Configuration/AppBuilder/README.md)
 (CK.Engine.Configuration). Without `ckonf.json`, the `CKSetup.xml` of the Builder configures the engine.
