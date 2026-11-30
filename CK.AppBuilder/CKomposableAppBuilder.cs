@@ -228,10 +228,17 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                 // the engine run reuses it.
                 appSets = BinPathTypeGroup.Run( monitor, configuration );
                 if( appSets == null || !appSets.Success ) return 1;
-                // The secrets of the development: for the engines that need a value at build time (a database setup). The
-                // build of a deployment never reads a secret.
+                // The secrets of the development: for the engines that need a value at build time (a database setup) and
+                // the secrets of the Compile level (burnt). The build of a deployment reads only the latter, from the folder
+                // of secrets named by CK_SECRETS_DIRECTORY.
                 IReadOnlyDictionary<string, string>? devSecrets = null;
-                if( deployment == null && !app.TryLoadDevSecrets( monitor, out devSecrets ) ) return 1;
+                BuildSecrets? buildSecrets;
+                if( deployment == null )
+                {
+                    if( !app.TryLoadDevSecrets( monitor, out devSecrets ) ) return 1;
+                    buildSecrets = BuildSecrets.ForDevelopment( devSecrets );
+                }
+                else if( !BuildSecrets.TryLoad( monitor, app, deployment, null, out buildSecrets ) ) return 1;
                 var context = new AppBuilderContext( configuration, app.Apps, app.Aspects, devSecrets, deployment );
                 // The configurable types of each App: the contributors find the type of a section (and its models) by its name.
                 foreach( var g in appSets.Groups )
@@ -246,7 +253,7 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                     || (contributors ??= AppBuilderContributors.Create( monitor, AppContext.BaseDirectory )) == null
                     || !AppBuilderContributors.Run( monitor, context, contributors )
                     // The restrictions ("$LOCK" and the packages' ones) once the contributors declared what they read.
-                    || !AppBuilderLocks.Run( monitor, app, appSets, contributors, central, builderFolder, deployments, deployment ) )
+                    || !AppBuilderLocks.Run( monitor, app, appSets, contributors, buildSecrets, central, builderFolder, deployments, deployment ) )
                 {
                     return 1;
                 }
