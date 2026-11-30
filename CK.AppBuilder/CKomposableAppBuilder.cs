@@ -280,7 +280,9 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             }
             // The hosts' "appsettings.json" are projections of the App's configuration.
             if( app != null && !app.WriteProjections( monitor ) ) return 1;
-            var engineResult = await b.EngineConfiguration.RunAsync( monitor, appSets?.AssemblyResult ).ConfigureAwait( false );
+            // The engine receives the configuration of the AppContext: its handlers read the Compile view of the
+            // configurable types from it.
+            var engineResult = await b.EngineConfiguration.RunAsync( monitor, appSets?.AssemblyResult, app?.Configuration ).ConfigureAwait( false );
             return engineResult != null && engineResult.Status != RunStatus.Failed ? 0 : 1;
         }
         catch( Exception ex )

@@ -13,6 +13,10 @@ of the assemblies), and writes the `appsettings.json` of the hosts: the `ckonf.j
 contributors' contract are described in [the App builder model](https://github.com/signature-opensource/CK-ResourceSpace/blob/stable/CK.Engine.Configuration/AppBuilder/README.md)
 (CK.Engine.Configuration). Without `ckonf.json`, the `CKSetup.xml` of the Builder configures the engine.
 
+The engine receives the configuration of the AppContext as the Builder read it (`AppContextConfiguration.Configuration`:
+the `ckonf.json` without its `"$LOCK"`): its handlers read the Compile view of the configurable types from it
+(`TryReadConfiguration` of CK.Engine.Core). The aspects are present by the same rule (`ConfigurableTypePresence`).
+
 When the repository has a central configuration (a `ckonf.json` at its git root), the Builder first writes its own
 `ckonf.json` from its AppContext in it (with the contributors' `IAppBuilderContributor.ProjectFromCentral`): a Builder
 whose AppContext is not in its `"AppContexts"` (the Builder "{RootPath}/{Name}.Builder" manages the AppContext "Name")

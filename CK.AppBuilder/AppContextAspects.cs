@@ -144,14 +144,8 @@ static class AppContextAspects
         }
     }
 
-    // The rule of TryCreate: an aspect is present when its key is true or a section, or without key when it is not
-    // optional (false: absent).
-    static bool IsPresent( AppAspects aspects, IConfigurableTypeAttribute attr )
-    {
-        var section = aspects.TryGetAspect( attr.Name );
-        if( section != null && section.Value != null && bool.TryParse( section.Value, out var on ) ) return on;
-        return section != null || attr.Activation != TypeActivation.Optional;
-    }
+    // The presence rule (the one of TryCreate, without its error).
+    static bool IsPresent( AppAspects aspects, IConfigurableTypeAttribute attr ) => ConfigurableTypePresence.IsPresent( aspects.TryGetAspect( attr.Name ), attr.Activation );
 
     // The aspect is present when its key is declared (true or its section) or when it is not optional, unless its key is
     // false (an error for a Required one). Returns false on error, the aspect is null when it is not present.
@@ -171,16 +165,9 @@ static class AppContextAspects
         aspect = null;
         architectureSection = null;
         var section = aspects.TryGetAspect( name );
-        if( section != null && section.Value != null && bool.TryParse( section.Value, out var on ) && !on )
-        {
-            if( attr.Activation == TypeActivation.Required )
-            {
-                monitor.Error( $"The {kind} '{name}' is required: it can't be false." );
-                return false;
-            }
-            return true;
-        }
-        if( section == null && attr.Activation == TypeActivation.Optional ) return true;
+        // The presence rule, shared with the engine (the handlers that read the configuration of a configurable type).
+        if( !ConfigurableTypePresence.TryGetPresence( monitor, section, attr.Activation, kind, name, out var isPresent ) ) return false;
+        if( !isPresent ) return true;
         if( !typeof( T ).IsAssignableFrom( type.Type ) )
         {
             monitor.Error( $"The {kind} '{name}' ('{type.CSharpName}') must implement {typeof( T ).Name}: its Apply is what it does." );
@@ -222,7 +209,7 @@ static class AppContextAspects
             return false;
         }
         // A bare "true" has no section.
-        var aspectSection = section != null && section.Value == null ? section : null;
+        var aspectSection = ConfigurableTypePresence.GetSection( section );
         // The model is read (and validated) for the aspect: its options are reserved keys of its section.
         object? model = null;
         if( modelType != null )
