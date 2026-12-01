@@ -38,7 +38,7 @@ namespace CK.Setup;
 /// </para>
 /// <para>
 /// With the arguments <c>--check &lt;file&gt;</c> (<see cref="CheckArgument"/>), the run only checks the configuration: it
-/// stops once the restrictions are applied (the projection, the real objects, the contributors, the locks, the secrets and the
+/// stops once the restrictions are applied (the projection, the real objects and the singletons, the contributors, the locks, the secrets and the
 /// values per deployment of the deployments), before the <c>configure</c> function, the projections of the hosts and the
 /// engine run (no generated code, no database setup), and writes its warnings and errors in the file (see
 /// <see cref="CheckArgument"/>). The configurator checks the documents that it saves with it.
@@ -226,8 +226,8 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                                                     out configuration );
                 if( app == null ) return 1;
                 Throw.DebugAssert( configuration != null );
-                // The type sets of the Apps: their configurable real objects are found in them. The analysis of the assemblies is done once:
-                // the engine run reuses it.
+                // The type sets of the Apps: their configurable real objects and singletons are found in them. The analysis
+                // of the assemblies is done once: the engine run reuses it.
                 appSets = BinPathTypeGroup.Run( monitor, configuration );
                 if( appSets == null || !appSets.Success ) return 1;
                 // The secrets of the development: for the engines that need a value at build time (a database setup) and
@@ -248,9 +248,9 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                     var types = g.ConfigurableTypes.Select( t => t.Type ).ToArray();
                     foreach( var appConfiguration in app.Apps.Where( x => g.Configurations.Contains( x.BinPathConfiguration ) ) ) appConfiguration.ConfigurableTypes = types;
                 }
-                // The configurable real objects ("RealObjects") are projected in the Apps that hold them before the
-                // contributors run.
-                if( !RealObjectSections.Run( monitor, app, appSets )
+                // The configurable real objects are projected in the Apps that hold them and the sections of the
+                // configurable real objects and singletons of each App are declared before the contributors run.
+                if( !ConfigurableTypeSections.Run( monitor, app, appSets )
                     || (contributors ??= AppBuilderContributors.Create( monitor, AppContext.BaseDirectory )) == null
                     || !AppBuilderContributors.Run( monitor, context, contributors )
                     // The restrictions ("$LOCK" and the packages' ones) once the contributors declared what they read.
@@ -282,7 +282,7 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             // The hosts' "appsettings.json" are projections of the App's configuration.
             if( app != null && !app.WriteProjections( monitor ) ) return 1;
             // The engine receives the configuration of the AppContext: its handlers read the Compile view of the
-            // configurable types from it, and the whole model of a configurable real object for an action at build time
+            // configurable real objects and singletons from it, and the whole model of a configurable real object for an action at build time
             // (with the development secrets, never in the build of a deployment).
             var engineResult = await b.EngineConfiguration.RunAsync( monitor, appSets?.AssemblyResult, app?.Configuration, devSecrets, deployment != null ).ConfigureAwait( false );
             return engineResult != null && engineResult.Status != RunStatus.Failed ? 0 : 1;

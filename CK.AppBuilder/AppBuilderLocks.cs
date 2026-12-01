@@ -11,7 +11,8 @@ namespace CK.Setup;
 /// Applies the restrictions of the configuration (see <see cref="AppContextConfiguration.ApplyLocks"/>) once the
 /// contributors have contributed: the <c>"$LOCK"</c> of the "ckonf.json" and the <see cref="ConfigurationLockAttribute"/>
 /// of the configurable types of each App, in the sections of the type (its configurable name, unless a contributor
-/// resolves them: <see cref="IAppBuilderContributor.ResolveSections"/>). Then checks the secrets
+/// resolves them: <see cref="IAppBuilderContributor.ResolveSections"/>). The sections of the configurable real objects
+/// and singletons are already declared, from their models (<see cref="ConfigurableTypeSections"/>). Then checks the secrets
 /// (<see cref="AppContextConfiguration.CheckSecrets"/>) with the <see cref="ConfigurationSecretAttribute"/> of the same
 /// types, and the values per deployment of the deployments of the solution (<see cref="CentralDeployment.CheckPerDeployment"/>)
 /// with their <see cref="ConfigurationPerDeploymentAttribute"/>. The build of a deployment writes the manifests of its
@@ -37,26 +38,6 @@ static class AppBuilderLocks
         {
             if( g.IsUnifiedPure ) continue;
             var apps = configuration.Apps.Where( a => g.Configurations.Contains( a.BinPathConfiguration ) ).ToList();
-            // The sections of the App singletons ("Singletons:X", [ConfigurationSection]), their run values ([Run]) and the
-            // Compile values of their model (burnt).
-            bool success = true;
-            foreach( var t in g.ConfiguredTypes.AllTypes )
-            {
-                if( ConfigurationRunProperty.GetSection( t.Type ) is not string section ) continue;
-                if( !ConfigurationRunProperty.TryCollect( monitor, t.Type, out var runProperties ) )
-                {
-                    success = false;
-                    continue;
-                }
-                var sectionPath = $"{AppContextConfiguration.SingletonsKey}:{section}";
-                foreach( var a in apps )
-                {
-                    a.DeclareInitSection( sectionPath );
-                    foreach( var p in runProperties ) a.DeclareRunValue( p.Path );
-                    success &= SingletonCompileValues.Burn( monitor, a, t.Type, section, sectionPath );
-                }
-            }
-            if( !success ) return false;
             foreach( var t in g.ConfigurableTypes )
             {
                 var locks = t.Type.GetCustomAttributes<ConfigurationLockAttribute>( inherit: false ).ToList();
