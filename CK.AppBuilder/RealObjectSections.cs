@@ -27,7 +27,7 @@ static class RealObjectSections
 {
     public static bool Run( IActivityMonitor monitor, AppContextConfiguration configuration, BinPathTypeGroup.Result sets )
     {
-        using var _ = monitor.OpenInfo( "Projecting the configurable real objects." );
+        using var group = monitor.OpenInfo( "Projecting the configurable real objects." );
         // The unified group holds the real objects of all the Apps: the most specialized type of the whole AppContext.
         if( !ConfigurableRealObjects.TryCollect( monitor, sets.Groups[0].ConfiguredTypes.AllTypes.Select( t => t.Type ), out var all ) ) return false;
         var root = configuration.Configuration.TryGetSection( AppContextConfiguration.RealObjectsKey );

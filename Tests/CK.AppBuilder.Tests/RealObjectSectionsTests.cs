@@ -49,7 +49,8 @@ public class RealObjectSectionsTests
             """ );
         foreach( var a in new[] { "Back1", "Back2", "Back3" } )
         {
-            Directory.CreateDirectory( root.AppendPart( $"{a}.App" ) );
+            // An App without types discovers its (empty) bin folder.
+            Directory.CreateDirectory( root.AppendPart( $"{a}.App" ).Combine( "bin/Debug/net10.0" ) );
             Directory.CreateDirectory( root.AppendPart( $"{a}.Host" ) );
         }
         var app = AppContextConfiguration.Load( TestHelper.Monitor, builder, "bin/Debug/net10.0", null, out var engine ).ShouldNotBeNull();
