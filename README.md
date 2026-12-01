@@ -2,7 +2,7 @@
 
 The App builder of CKomposable: it builds the Apps of a solution (a `.App` project to its `.Host`) from their
 configuration (`ckonf.json`), and the deployments of a solution. The declarations that it reads are in
-[CK.AppBuilder.Abstractions](https://github.com/signature-opensource/CK-Abstractions/blob/stable/CK.AppBuilder.Abstractions/README.md),
+[CK.Abstractions](https://github.com/signature-opensource/CK-Abstractions/blob/stable/CK.Abstractions/Configuration/README.md),
 its model (`AppConfiguration`, the central configuration, the contributor contract) is in
 [CK.Engine.Configuration](https://github.com/signature-opensource/CK-ResourceSpace/blob/stable/CK.Engine.Configuration/AppBuilder/README.md).
 
