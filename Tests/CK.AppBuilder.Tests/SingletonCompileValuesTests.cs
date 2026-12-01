@@ -11,8 +11,7 @@ namespace CK.AppBuilder.Tests;
 /// A singleton that is its own model.
 /// </summary>
 [ConfigurationSection( "SelfConfigured" )]
-[ConfigurationModel]
-public sealed class SelfConfiguredSingleton
+public sealed class SelfConfiguredSingleton : IConfigurationModel
 {
     [Compile]
     public IReadOnlyList<string> Cultures { get; init; } = [];

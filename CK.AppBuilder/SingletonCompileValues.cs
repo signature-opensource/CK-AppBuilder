@@ -10,19 +10,16 @@ namespace CK.Setup;
 /// reads them too, in the run (<c>AppGenContext.TryReadConfiguration</c>): reading them twice is not a duplication.
 /// <para>
 /// The model of a singleton is the model parameter of its constructor, or the singleton itself when it is a
-/// <see cref="ConfigurationModelAttribute"/> class. A singleton configured by its own properties has no Compile value.
+/// configuration model (an <see cref="IConfigurationModel"/>, see <c>ConfigurationOwner.TryGet</c>). A singleton configured
+/// by its own properties has no Compile value.
 /// </para>
 /// </summary>
 static class SingletonCompileValues
 {
     public static bool Burn( IActivityMonitor monitor, AppConfiguration app, Type singleton, string name, string sectionPath )
     {
-        Type? modelType;
-        if( ConfigurationOwner.IsModel( singleton ) )
-        {
-            modelType = singleton;
-        }
-        else if( !ConfigurationOwner.TryGet( singleton, out modelType, out _, out var ownerError ) )
+        // A singleton that is a configuration model is its own model (ConfigurationOwner.TryGet).
+        if( !ConfigurationOwner.TryGet( singleton, out var modelType, out _, out var ownerError ) )
         {
             monitor.Error( $"Invalid configuration of the singleton '{name}'. {ownerError}" );
             return false;

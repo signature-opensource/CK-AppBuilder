@@ -58,8 +58,7 @@ public sealed class MainAspectOption : IAppContextAspectOption<TestContextAspect
 /// <summary>
 /// The model of the "Modeled" aspect.
 /// </summary>
-[ConfigurationModel]
-public sealed class ModeledAspectConfiguration
+public sealed class ModeledAspectConfiguration : IConfigurationModel
 {
     public required int Level { get; init; }
 
