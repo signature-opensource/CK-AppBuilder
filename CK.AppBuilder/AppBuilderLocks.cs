@@ -52,7 +52,7 @@ static class AppBuilderLocks
                 foreach( var a in apps )
                 {
                     a.DeclareInitSection( sectionPath );
-                    foreach( var p in runProperties ) a.DeclareRunValue( p.ConfigurationPath );
+                    foreach( var p in runProperties ) a.DeclareRunValue( p.Path );
                     success &= SingletonCompileValues.Burn( monitor, a, t.Type, section, sectionPath );
                 }
             }
