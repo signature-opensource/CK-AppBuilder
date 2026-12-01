@@ -42,16 +42,17 @@ static class SingletonCompileValues
         if( model == null ) return false;
         BurnCompileValues( app, description, section, sectionPath );
         return true;
+    }
 
-        // The Compile keys written in the section (a nested model is entered for its own Compile keys).
-        static void BurnCompileValues( AppConfiguration app, ConfigurationModelDescription d, ImmutableConfigurationSection s, string path )
+    // The Compile keys written in the section (a nested model is entered for its own Compile keys). The sections of the
+    // configurable real objects use it too (RealObjectSections).
+    internal static void BurnCompileValues( AppConfiguration app, ConfigurationModelDescription d, ImmutableConfigurationSection s, string path )
+    {
+        foreach( var p in d.Properties )
         {
-            foreach( var p in d.Properties )
-            {
-                if( s.TryGetSection( p.Name ) is not { } v ) continue;
-                if( p.Level == ConfigurationLevel.Compile ) app.AddCompileValue( $"{path}:{v.Key}" );
-                else if( p.Kind == ConfigurationPropertyKind.Model && p.Model != null ) BurnCompileValues( app, p.Model, v, $"{path}:{v.Key}" );
-            }
+            if( s.TryGetSection( p.Name ) is not { } v ) continue;
+            if( p.Level == ConfigurationLevel.Compile ) app.AddCompileValue( $"{path}:{v.Key}" );
+            else if( p.Kind == ConfigurationPropertyKind.Model && p.Model != null ) BurnCompileValues( app, p.Model, v, $"{path}:{v.Key}" );
         }
     }
 }

@@ -247,8 +247,10 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                     var types = g.ConfigurableTypes.Select( t => t.Type ).ToArray();
                     foreach( var appConfiguration in app.Apps.Where( x => g.Configurations.Contains( x.BinPathConfiguration ) ) ) appConfiguration.ConfigurableTypes = types;
                 }
-                // An aspect key that names no aspect of the Apps is an error before the contributors run.
-                if( !AppContextAspects.Run( monitor, context, appSets )
+                // The configurable real objects ("RealObjects") are projected in the Apps that hold them, then the aspects:
+                // an aspect key that names no aspect of the Apps is an error before the contributors run.
+                if( !RealObjectSections.Run( monitor, app, appSets )
+                    || !AppContextAspects.Run( monitor, context, appSets )
                     || !app.CheckAspectsHandled( monitor )
                     || (contributors ??= AppBuilderContributors.Create( monitor, AppContext.BaseDirectory )) == null
                     || !AppBuilderContributors.Run( monitor, context, contributors )

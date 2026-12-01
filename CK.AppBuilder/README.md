@@ -7,7 +7,8 @@ and the aspects that apply to all of them), whose `Program.cs` is one line:
 return await CK.Setup.CKomposableAppBuilder.RunAsync();
 ```
 
-The Builder reads its `ckonf.json` (the Apps of its AppContext and its aspects), computes the type sets of its Apps, applies the
+The Builder reads its `ckonf.json` (the Apps of its AppContext and its aspects), computes the type sets of its Apps,
+projects the configurable real objects of the AppContext in the Apps that hold them (see below), applies the
 AppContext aspects found in them, runs the contributors of the engines it references, applies the restrictions (and burns
 the `[Compile]` values of the singletons of each App, in its `"Singletons"`), then the engine (that reuses the analysis
 of the assemblies), and writes the `appsettings.json` of the hosts: the `ckonf.json`, its projections and the
@@ -17,6 +18,15 @@ contributors' contract are described in [the App builder model](https://github.c
 The engine receives the configuration of the AppContext as the Builder read it (`AppContextConfiguration.Configuration`:
 the `ckonf.json` without its `"$LOCK"`): its handlers read the Compile view of the configurable types from it
 (`TryReadConfiguration` of CK.Engine.Core). The aspects are present by the same rule (`ConfigurableTypePresence`).
+
+**The configurable real objects** (`[ConfigurableRealObject( "X" )]`, the `"RealObjects"` at the root of the
+`ckonf.json`, see `RealObjectSections`): a key names a real object of the AppContext; each section is read and validated
+with the most specialized type of the whole AppContext (the unified group: the leaves of the Apps are on one chain of
+specializations) and can't be `false`; each App whose type set holds the real object receives `"RealObjects:X"` with the
+keys of its own most specialized type (`AppContextConfiguration.ProjectRealObjects`), read at start (a `"$LOCK"` can
+restrict it), its `[Compile]` values burnt, its secrets declared, and it is described in the `architecture.md` of the host
+("The real objects"). The host reads the same path, `"RealObjects:X"`: the generated code gives the real object its start
+values (CK.Engine).
 
 When the repository has a central configuration (a `ckonf.json` at its git root), the Builder first writes its own
 `ckonf.json` from its AppContext in it (with the contributors' `IAppBuilderContributor.ProjectFromCentral`): a Builder
