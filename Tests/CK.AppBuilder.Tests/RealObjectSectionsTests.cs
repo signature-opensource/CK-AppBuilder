@@ -109,7 +109,7 @@ public class RealObjectSectionsTests
     }
 
     [TestCase( """{ "Unknown": {} }""", "no App of the AppContext holds the configurable real object 'Unknown'" )]
-    [TestCase( """{ "Db": false }""", "The real object 'Db' is required: it can't be false." )]
+    [TestCase( """{ "Db": false }""", "The real object 'Db' can't be false." )]
     [TestCase( """{ "Db": { "Pool": 3 } }""", "Unknown key" )]
     public void an_invalid_section_is_an_error( string realObjects, string expected )
     {

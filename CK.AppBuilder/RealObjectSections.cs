@@ -43,7 +43,7 @@ static class RealObjectSections
         foreach( var r in all )
         {
             var key = root?.TryGetSection( r.Name );
-            if( !ConfigurableTypePresence.TryGetPresence( monitor, key, TypeActivation.Required, "real object", r.Name, out _ )
+            if( !ConfigurableTypePresence.CheckWithoutActivation( monitor, key, "real object", r.Name )
                 || TryRead( monitor, r, ConfigurableTypePresence.GetSection( key ), key?.Path ?? $"{configuration.Configuration.Path}:{r.SectionPath}" ) == null )
             {
                 success = false;

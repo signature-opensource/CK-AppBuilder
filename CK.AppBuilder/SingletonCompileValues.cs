@@ -26,7 +26,7 @@ static class SingletonCompileValues
         }
         if( modelType == null ) return true;
         var key = app.Configuration.TryGetSection( sectionPath );
-        if( !ConfigurableTypePresence.TryGetPresence( monitor, key, TypeActivation.Required, "singleton", name, out _ ) ) return false;
+        if( !ConfigurableTypePresence.CheckWithoutActivation( monitor, key, "singleton", name ) ) return false;
         // No section (or a bare true): the defaults, nothing is burnt.
         var section = ConfigurableTypePresence.GetSection( key );
         if( section == null ) return true;

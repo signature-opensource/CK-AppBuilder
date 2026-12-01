@@ -46,7 +46,7 @@ public class SingletonCompileValuesTests
         app.CompileValues.ShouldBeEmpty();
     }
 
-    [TestCase( """{ "Singletons": { "SelfConfigured": false } }""", "The singleton 'SelfConfigured' is required: it can't be false." )]
+    [TestCase( """{ "Singletons": { "SelfConfigured": false } }""", "The singleton 'SelfConfigured' can't be false." )]
     [TestCase( """{ "Singletons": { "SelfConfigured": { "Unknown": 1 } } }""", "Unknown" )]
     public void an_invalid_section_is_an_error( string json, string expected )
     {
