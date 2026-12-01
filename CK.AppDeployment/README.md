@@ -76,7 +76,7 @@ return await CK.Setup.AppDeployment.RunAsync( args );
 - **The wrapper project** references the original `.App` project and the added packages and copies them to its output:
   the generated Builder uses it as the `.App` project of the App (`CentralDeployment.GetAppProjectFolder`), so the
   BinPath of the App has both, and the host references it. Its own assembly has no code: the engine ignores it.
-- **What a package does is its own business:** its types and its aspects (the Builder applies them), its MSBuild files
+- **What a package does is its own business:** its types and their engines, its MSBuild files
   (`buildTransitive`: they reach the host through the wrapper). CK.AppDeployment only adds it.
 - **The engines it requires are added to the generated Builder:** the generated Builder is restored, the
   `[RequiredEngine]` of the assemblies of its closure are read from their metadata (nothing is loaded), and an engine
@@ -93,7 +93,7 @@ return await CK.Setup.AppDeployment.RunAsync( args );
 
 ## What the build of a deployment never does
 
-The build of a deployment never writes in the `#Dev` folder, never reads a secret and never sets up a database: an
-AppContext whose engine sets up a database at build time (the SqlServer aspect) fails, it must be left out of the
-deployment. The client applications of a host are built by its publication (CK.TS.AspNet.Clients) and published with
+The build of a deployment never writes in the `#Dev` folder, never reads a secret that is not burnt and never sets up a
+database: an AppContext whose engine sets up a database at build time (the `"SqlServer"` real object of
+CK.SqlServer.Setup.Model) fails, it must be left out of the deployment. The client applications of a host are built by its publication (CK.TS.AspNet.Clients) and published with
 it; a published host uses its own folder as its content root (CK.AppHost).

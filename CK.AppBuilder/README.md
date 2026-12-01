@@ -1,15 +1,14 @@
 # CK.AppBuilder
 
 Runs the CKomposable engine from a Builder: the "{Name}.Builder" project that manages the AppContext "Name" (its Apps
-and the aspects that apply to all of them), whose `Program.cs` is one line:
+and the configurable real objects that they share), whose `Program.cs` is one line:
 
 ```csharp
 return await CK.Setup.CKomposableAppBuilder.RunAsync();
 ```
 
-The Builder reads its `ckonf.json` (the Apps of its AppContext and its aspects), computes the type sets of its Apps,
-projects the configurable real objects of the AppContext in the Apps that hold them (see below), applies the
-AppContext aspects found in them, runs the contributors of the engines it references, applies the restrictions (and burns
+The Builder reads its `ckonf.json` (the Apps of its AppContext and its configurable real objects), computes the type
+sets of its Apps, projects the configurable real objects of the AppContext in the Apps that hold them (see below), runs the contributors of the engines it references, applies the restrictions (and burns
 the `[Compile]` values of the singletons of each App, in its `"Singletons"`), then the engine (that reuses the analysis
 of the assemblies), and writes the `appsettings.json` of the hosts: the `ckonf.json`, its projections and the
 contributors' contract are described in [the App builder model](https://github.com/signature-opensource/CK-ResourceSpace/blob/stable/CK.Engine.Configuration/AppBuilder/README.md)
@@ -17,7 +16,9 @@ contributors' contract are described in [the App builder model](https://github.c
 
 The engine receives the configuration of the AppContext as the Builder read it (`AppContextConfiguration.Configuration`:
 the `ckonf.json` without its `"$LOCK"`): its handlers read the Compile view of the configurable types from it
-(`TryReadConfiguration` of CK.Engine.Core). The aspects are present by the same rule (`ConfigurableTypePresence`).
+(`TryReadConfiguration` of CK.Engine.Core), and the whole model of a configurable real object for an action on the
+external world at build time (`GenContext.TryReadBuildConfiguration`): the Builder gives the engine the development
+secrets (none in the build of a deployment) and whether the build is a deployment build.
 
 **The configurable real objects** (`[ConfigurableRealObject( "X" )]`, the `"RealObjects"` at the root of the
 `ckonf.json`, see `RealObjectSections`): a key names a real object of the AppContext; each section is read and validated
@@ -38,7 +39,7 @@ A Builder generated for a deployment (by [CK.AppDeployment](../CK.AppDeployment/
 secret (`AppBuilderContext.Deployment` is set), and writes the `Deployment.json` manifest of each of its hosts.
 
 **The check of the configuration:** `dotnet run --property:CKAppBuilderRunAfterBuild=false --project X.Builder -- --check <file>` (`CKomposableAppBuilder.CheckArgument`; see below for the property)
-runs the builder up to the restrictions (the projection, the aspects, the contributors, the locks, the secrets and the
+runs the builder up to the restrictions (the projection, the real objects, the contributors, the locks, the secrets and the
 values per deployment of the deployments) and stops before the engine: no generated code, no database setup, no
 `appsettings.json` of the hosts (the builder's own `ckonf.json` and the merged files of the deployments are written, as
 by every run). Its warnings and errors are written in the file, `{ "Success": false, "Entries": [ { "Level": "Error",

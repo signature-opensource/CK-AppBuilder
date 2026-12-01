@@ -26,8 +26,8 @@ namespace CK.Setup;
 /// </list>
 /// If a <c>ckonf.json</c> exists in the "XXX.Builder" project, it is the configuration of the AppContext that the Builder
 /// manages: its App (or Apps: "$X" is the "X.App" and "X.Host" projects) with the configuration of their hosts (their
-/// "appsettings.json" are projections of it), the aspects, and what the <see cref="IAppBuilderContributor"/> of the
-/// referenced engines deduce from them. An optional <c>CKSetup.xml</c> brings the aspects that are not deduced yet.
+/// "appsettings.json" are projections of it), its configurable real objects, and what the <see cref="IAppBuilderContributor"/>
+/// of the referenced engines deduce from them. An optional <c>CKSetup.xml</c> brings the engine aspects that are not deduced yet.
 /// <para>
 /// When the repository has a central configuration (a <c>ckonf.json</c> at its root: <see cref="CentralConfiguration"/>),
 /// the <c>ckonf.json</c> of the Builder is first written from it: the Builder "{RootPath}/{Name}.Builder" manages the
@@ -38,7 +38,7 @@ namespace CK.Setup;
 /// </para>
 /// <para>
 /// With the arguments <c>--check &lt;file&gt;</c> (<see cref="CheckArgument"/>), the run only checks the configuration: it
-/// stops once the restrictions are applied (the projection, the aspects, the contributors, the locks, the secrets and the
+/// stops once the restrictions are applied (the projection, the real objects, the contributors, the locks, the secrets and the
 /// values per deployment of the deployments), before the <c>configure</c> function, the projections of the hosts and the
 /// engine run (no generated code, no database setup), and writes its warnings and errors in the file (see
 /// <see cref="CheckArgument"/>). The configurator checks the documents that it saves with it.
@@ -165,6 +165,8 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             BinPathTypeGroup.Result? appSets = null;
             IReadOnlyList<IAppBuilderContributor>? contributors = null;
             IReadOnlyList<CentralDeployment> deployments = [];
+            // The secrets of the development: none in the build of a deployment.
+            IReadOnlyDictionary<string, string>? devSecrets = null;
             NormalizedPath ckSetupFile = builderFolder.AppendPart( "CKSetup.xml" );
             // The central configuration of the repository, if any, is the source of the builder's "ckonf.json".
             if( !CentralConfiguration.TryLoad( monitor, builderFolder, out var central ) ) return 1;
@@ -215,8 +217,8 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             }
             if( File.Exists( builderFolder.AppendPart( AppContextConfiguration.FileName ) ) )
             {
-                // The builder's configuration is the source: the Apps, their hosts' "appsettings.json" and the aspects.
-                // An optional "CKSetup.xml" brings the aspects that are not deduced yet.
+                // The builder's configuration is the source: the Apps, their hosts' "appsettings.json" and the real objects.
+                // An optional "CKSetup.xml" brings the engine aspects that are not deduced yet.
                 app = AppContextConfiguration.Load( monitor,
                                                     builderFolder,
                                                     msBuildOutputPath,
@@ -224,14 +226,13 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                                                     out configuration );
                 if( app == null ) return 1;
                 Throw.DebugAssert( configuration != null );
-                // The type sets of the Apps: their aspects are found in them. The analysis of the assemblies is done once:
+                // The type sets of the Apps: their configurable real objects are found in them. The analysis of the assemblies is done once:
                 // the engine run reuses it.
                 appSets = BinPathTypeGroup.Run( monitor, configuration );
                 if( appSets == null || !appSets.Success ) return 1;
                 // The secrets of the development: for the engines that need a value at build time (a database setup) and
                 // the secrets of the Compile level (burnt). The build of a deployment reads only the latter, from the folder
                 // of secrets named by CK_SECRETS_DIRECTORY.
-                IReadOnlyDictionary<string, string>? devSecrets = null;
                 BuildSecrets? buildSecrets;
                 if( deployment == null )
                 {
@@ -239,7 +240,7 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                     buildSecrets = BuildSecrets.ForDevelopment( devSecrets );
                 }
                 else if( !BuildSecrets.TryLoad( monitor, app, deployment, null, out buildSecrets ) ) return 1;
-                var context = new AppBuilderContext( configuration, app.Apps, app.Aspects, devSecrets, deployment );
+                var context = new AppBuilderContext( configuration, app.Apps, deployment );
                 // The configurable types of each App: the contributors find the type of a section (and its models) by its name.
                 foreach( var g in appSets.Groups )
                 {
@@ -247,11 +248,9 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                     var types = g.ConfigurableTypes.Select( t => t.Type ).ToArray();
                     foreach( var appConfiguration in app.Apps.Where( x => g.Configurations.Contains( x.BinPathConfiguration ) ) ) appConfiguration.ConfigurableTypes = types;
                 }
-                // The configurable real objects ("RealObjects") are projected in the Apps that hold them, then the aspects:
-                // an aspect key that names no aspect of the Apps is an error before the contributors run.
+                // The configurable real objects ("RealObjects") are projected in the Apps that hold them before the
+                // contributors run.
                 if( !RealObjectSections.Run( monitor, app, appSets )
-                    || !AppContextAspects.Run( monitor, context, appSets )
-                    || !app.CheckAspectsHandled( monitor )
                     || (contributors ??= AppBuilderContributors.Create( monitor, AppContext.BaseDirectory )) == null
                     || !AppBuilderContributors.Run( monitor, context, contributors )
                     // The restrictions ("$LOCK" and the packages' ones) once the contributors declared what they read.
@@ -283,8 +282,9 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             // The hosts' "appsettings.json" are projections of the App's configuration.
             if( app != null && !app.WriteProjections( monitor ) ) return 1;
             // The engine receives the configuration of the AppContext: its handlers read the Compile view of the
-            // configurable types from it.
-            var engineResult = await b.EngineConfiguration.RunAsync( monitor, appSets?.AssemblyResult, app?.Configuration ).ConfigureAwait( false );
+            // configurable types from it, and the whole model of a configurable real object for an action at build time
+            // (with the development secrets, never in the build of a deployment).
+            var engineResult = await b.EngineConfiguration.RunAsync( monitor, appSets?.AssemblyResult, app?.Configuration, devSecrets, deployment != null ).ConfigureAwait( false );
             return engineResult != null && engineResult.Status != RunStatus.Failed ? 0 : 1;
         }
         catch( Exception ex )
