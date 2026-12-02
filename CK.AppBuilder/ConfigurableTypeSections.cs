@@ -143,7 +143,7 @@ static class ConfigurableTypeSections
         }
         app.DeclareInitSection( path );
         if( section != null ) BurnCompileValues( app, description, section, path );
-        DeclareSecretsAndPerDeployment( app, description, path, 0 );
+        DeclareSecretsAndPerDeployment( app, description, path );
         foreach( var v in runValues ) app.DeclareRunValue( $"{path}:{v.Path}" );
         return true;
     }
@@ -159,24 +159,12 @@ static class ConfigurableTypeSections
         }
     }
 
-    // The secrets (a ConfigurationSecretValue, or a [ConfigurationSecret] property) and the values per deployment
-    // ([ConfigurationPerDeployment]) of a model, in its nested models too.
-    static void DeclareSecretsAndPerDeployment( AppConfiguration a, ConfigurationModelDescription d, string path, int depth )
+    // The secrets (ConfigurationSecretValue properties) and the values per deployment ([ConfigurationPerDeployment]) of a
+    // model, in its nested models too.
+    static void DeclareSecretsAndPerDeployment( AppConfiguration a, ConfigurationModelDescription d, string path )
     {
-        if( depth > 8 ) return;
-        foreach( var p in d.Properties )
-        {
-            var propertyPath = $"{path}:{p.Name}";
-            var itemPath = p.Kind switch
-            {
-                ConfigurationPropertyKind.List => $"{propertyPath}:[*]",
-                ConfigurationPropertyKind.Dictionary => $"{propertyPath}:*",
-                _ => propertyPath
-            };
-            if( p.IsPerDeployment ) a.AddPerDeploymentKey( propertyPath );
-            if( p.IsSecret ) a.AddSecretKey( itemPath );
-            else if( p.Model != null ) DeclareSecretsAndPerDeployment( a, p.Model, itemPath, depth + 1 );
-        }
+        foreach( var p in d.GetPerDeploymentPaths() ) a.AddPerDeploymentKey( $"{path}:{p}" );
+        foreach( var p in d.GetSecretPaths() ) a.AddSecretKey( $"{path}:{p}" );
     }
 
     static bool TryGetDescription( IActivityMonitor monitor, ConfigurableType c, out ConfigurationModelDescription description )

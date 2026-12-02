@@ -13,9 +13,12 @@ namespace CK.Setup;
 /// of the configurable types of each App, in the sections of the type (its configurable name, unless a contributor
 /// resolves them: <see cref="IAppBuilderContributor.ResolveSections"/>). The sections of the configurable real objects
 /// and singletons are already declared, from their models (<see cref="ConfigurableTypeSections"/>). Then checks the secrets
-/// (<see cref="AppContextConfiguration.CheckSecrets"/>) with the <see cref="ConfigurationSecretAttribute"/> of the same
-/// types, and the values per deployment of the deployments of the solution (<see cref="CentralDeployment.CheckPerDeployment"/>)
-/// with their <see cref="ConfigurationPerDeploymentAttribute"/>. The build of a deployment writes the manifests of its
+/// (<see cref="AppContextConfiguration.CheckSecrets"/>) with the secrets of the models of the same types read in anchors
+/// (<see cref="IAppBuilderContributor.ResolveModel"/>: their <see cref="ConfigurationSecretValue"/> properties), and the
+/// values per deployment of the deployments of the solution (<see cref="CentralDeployment.CheckPerDeployment"/>) with
+/// their <see cref="ConfigurationPerDeploymentAttribute"/> (on the type, or on a property of its model). The kinds of
+/// anchors that the contributors declare (<see cref="IAppBuilderContributor.AnchorKinds"/>) are declared in every App
+/// first: a restriction that names another kind is an error. The build of a deployment writes the manifests of its
 /// hosts instead (<see cref="AppContextConfiguration.WriteDeploymentManifests"/>).
 /// </summary>
 static class AppBuilderLocks
@@ -31,9 +34,12 @@ static class AppBuilderLocks
                             CentralDeployment? deployment = null )
     {
         using var _ = monitor.OpenInfo( "Applying the configuration restrictions." );
+        var kinds = contributors.SelectMany( c => c.AnchorKinds ).ToList();
+        foreach( var a in configuration.Apps ) a.DeclareAnchorKinds( kinds );
         var byApp = new Dictionary<AppConfiguration, List<PackageConfigurationLock>>();
         var secretsByApp = new Dictionary<AppConfiguration, List<PackageConfigurationSecret>>();
         var perDeploymentByApp = new Dictionary<AppConfiguration, List<PackageConfigurationPerDeployment>>();
+        bool success = true;
         foreach( var g in sets.Groups )
         {
             if( g.IsUnifiedPure ) continue;
@@ -41,8 +47,20 @@ static class AppBuilderLocks
             foreach( var t in g.ConfigurableTypes )
             {
                 var locks = t.Type.GetCustomAttributes<ConfigurationLockAttribute>( inherit: false ).ToList();
-                var secrets = t.Type.GetCustomAttributes<ConfigurationSecretAttribute>( inherit: false ).ToList();
-                var perDeployment = t.Type.GetCustomAttributes<ConfigurationPerDeploymentAttribute>( inherit: false ).ToList();
+                var perDeployment = t.Type.GetCustomAttributes<ConfigurationPerDeploymentAttribute>( inherit: false ).Select( p => p.Path ).ToList();
+                var secrets = new List<string>();
+                // The model of a type read in anchors: its secrets and its values per deployment, in the anchors of its kind.
+                if( contributors.Select( c => c.ResolveModel( t.Type ) ).FirstOrDefault( m => m != null ) is { } model )
+                {
+                    if( !ConfigurationModelDescription.TryGet( model.Model, out var description, out var error ) )
+                    {
+                        monitor.Error( $"Invalid configuration model '{model.Model.ToCSharpName()}' of '{t.CSharpName}'. {error}" );
+                        success = false;
+                        continue;
+                    }
+                    secrets.AddRange( description.GetSecretPaths().Select( p => $"{model.Kind}:{p}" ) );
+                    perDeployment.AddRange( description.GetPerDeploymentPaths().Select( p => $"{model.Kind}:{p}" ) );
+                }
                 if( (locks.Count == 0 && secrets.Count == 0 && perDeployment.Count == 0) || !t.TryGetConfigurableType( monitor, out var attr ) || attr == null ) continue;
                 // The Apps of a group share its configurable types (set before the contributors ran).
                 var appTypes = apps.Count > 0 ? apps[0].ConfigurableTypes : g.ConfigurableTypes.Select( c => c.Type ).ToArray();
@@ -50,7 +68,7 @@ static class AppBuilderLocks
                                ?? [attr.Name];
                 if( sections.Length == 0 )
                 {
-                    monitor.Warn( $"The [ConfigurationLock], [ConfigurationSecret] and [ConfigurationPerDeployment] of '{t.CSharpName}' apply to no section: the type has no owner in the App." );
+                    monitor.Warn( $"The [ConfigurationLock], [ConfigurationPerDeployment] and the secrets of '{t.CSharpName}' apply to no section: the type has no owner in the App." );
                     continue;
                 }
                 foreach( var a in apps )
@@ -60,11 +78,12 @@ static class AppBuilderLocks
                     if( !secretsByApp.TryGetValue( a, out var sList ) ) secretsByApp.Add( a, sList = new List<PackageConfigurationSecret>() );
                     sList.AddRange( secrets.Select( s => new PackageConfigurationSecret( t.CSharpName, sections, s ) ) );
                     if( !perDeploymentByApp.TryGetValue( a, out var pList ) ) perDeploymentByApp.Add( a, pList = new List<PackageConfigurationPerDeployment>() );
-                    pList.AddRange( perDeployment.Select( p => new PackageConfigurationPerDeployment( t.CSharpName, sections, p.Path ) ) );
+                    pList.AddRange( perDeployment.Select( p => new PackageConfigurationPerDeployment( t.CSharpName, sections, p ) ) );
                 }
             }
         }
-        if( !configuration.ApplyLocks( monitor, a => byApp.GetValueOrDefault( a ) ?? [], buildSecrets )
+        if( !success
+            || !configuration.ApplyLocks( monitor, a => byApp.GetValueOrDefault( a ) ?? [], buildSecrets )
             || !configuration.CheckSecrets( monitor, a => secretsByApp.GetValueOrDefault( a ) ?? [] ) )
         {
             return false;
