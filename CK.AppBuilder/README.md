@@ -51,8 +51,10 @@ whose AppContext is not in its `"AppContexts"` (the Builder "{RootPath}/{Name}.B
 is an error.
 
 A Builder generated for a deployment (by [CK.AppDeployment](../CK.AppDeployment/README.md): its folder has a
-`ckonf.deployment.json`) writes its `ckonf.json` from the merged configuration of the deployment instead, never reads a
-secret (`AppBuilderContext.Deployment` is set), and writes the `Deployment.json` manifest of each of its hosts.
+`ckonf.deployment.json`) writes its `ckonf.json` from the merged configuration of the deployment instead
+(`AppBuilderContext.Deployment` is set), reads only the secrets of the Compile level (burnt, from the folder named by
+the `CK_SECRETS_DIRECTORY` environment variable), and writes the manifest of each of its hosts
+(`$StObjGen/Deployment.manifest`).
 
 **The check of the configuration:** `dotnet run --property:CKAppBuilderRunAfterBuild=false --project X.Builder -- --check <file>` (`CKomposableAppBuilder.CheckArgument`; see below for the property)
 runs the builder up to the restrictions (the projection, the real objects and the singletons, the contributors, the locks, the secrets and the
