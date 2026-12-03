@@ -17,7 +17,7 @@ namespace CK.Setup;
 /// (<see cref="IAppBuilderContributor.ResolveModel"/>: their <see cref="ConfigurationSecretValue"/> properties), and the
 /// values per deployment of the deployments of the solution (<see cref="CentralDeployment.CheckPerDeployment"/>) with
 /// their <see cref="ConfigurationPerDeploymentAttribute"/> (on the type, or on a property of its model). The kinds of
-/// anchors that the contributors declare (<see cref="IAppBuilderContributor.AnchorKinds"/>) are declared in every App
+/// anchors that the contributors declare (<see cref="IAppBuilderContributor.SectionKinds"/>) are declared in every App
 /// first: a restriction that names another kind is an error. The build of a deployment writes the manifests of its
 /// hosts instead (<see cref="AppContextConfiguration.WriteDeploymentManifests"/>).
 /// </summary>
@@ -34,8 +34,8 @@ static class AppBuilderLocks
                             CentralDeployment? deployment = null )
     {
         using var _ = monitor.OpenInfo( "Applying the configuration restrictions." );
-        var kinds = contributors.SelectMany( c => c.AnchorKinds ).ToList();
-        foreach( var a in configuration.Apps ) a.DeclareAnchorKinds( kinds );
+        var kinds = contributors.SelectMany( c => c.SectionKinds ).ToList();
+        foreach( var a in configuration.Apps ) a.DeclareKnownSectionKinds( kinds );
         var byApp = new Dictionary<AppConfiguration, List<PackageConfigurationLock>>();
         var secretsByApp = new Dictionary<AppConfiguration, List<PackageConfigurationSecret>>();
         var perDeploymentByApp = new Dictionary<AppConfiguration, List<PackageConfigurationPerDeployment>>();
