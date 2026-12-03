@@ -35,7 +35,7 @@ contributors (`ConfigurableTypeSections`):
   the most specialized type of the App): it is read at start (a `"$LOCK"` can restrict it), the `[Compile]` values
   that it writes are burnt, and its secrets (a `ConfigurationSecretValue`), its values per deployment
   (`[ConfigurationPerDeployment]`) and its run values (`[Run]`: `ConfigurationRunValue.TryCollect` of
-  CK.ConfigurationModel) are declared. Nothing is declared by hand.
+  CK.ConfigurationReader) are declared. Nothing is declared by hand.
 - **The whole model is read and validated** (in a fleet App, the Compile view of a singleton only: its other values
   may hold the placeholders of the instances), and described in the `architecture.md` of the host ("The real objects",
   "The singletons": never a secret value).
