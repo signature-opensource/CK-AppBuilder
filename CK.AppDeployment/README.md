@@ -88,8 +88,8 @@ return await CK.Setup.AppDeployment.RunAsync( args );
   //ck-package CK.Ng.AppHost.DesktopNgApp@x.y.z
   //ck-package CK.AppHost.DesktopNgApp.Engine@x.y.z
   ```
-- **The App must discover its folder:** an App whose type set is restricted (`"Assemblies"` or `"Types"`) would ignore
-  the added packages, so it is an error.
+- **The App must be a playground:** the set of an App restricted by a package of its `"Types"` is the closure of its
+  packages, the added packages would be out of it, so it is an error. A playground (single types or not) takes them.
 
 ## What the build of a deployment never does
 
