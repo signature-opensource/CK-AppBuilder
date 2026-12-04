@@ -29,7 +29,7 @@ public class AppDeploymentTests
               //ck-package Other.Package@2.0.0
             // ck-package Not.A.Directive@1.0.0
             return await CK.Setup.AppDeployment.RunAsync( args );
-            """.Replace( "\n", "\r\n" ) );
+            """.ReplaceLineEndings( "\r\n" ) );
         var versions = AppDeployment.ReadPackageVersions( TestHelper.Monitor, script ).ShouldNotBeNull();
         versions.OrderBy( kv => kv.Key ).Select( kv => $"{kv.Key}@{kv.Value}" )
                 .ShouldBe( ["CK.Ng.AppHost.DesktopNgApp@1.0.0-0.uc.0.ci.3", "Other.Package@2.0.0"],
@@ -200,7 +200,7 @@ public class AppDeploymentTests
             - Packages added by the deployment: `CK.Ng.AppHost.DesktopNgApp@0.0.1`
             - Engines added to the Builder: *(none)*
 
-            """ );
+            """.ReplaceLineEndings( "\n" ) );
     }
 
     [TestCase( "{}", "1.2.3", "has no '//ck-package Some.Extension@<version>' line" )]
