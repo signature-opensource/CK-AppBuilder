@@ -204,8 +204,7 @@ public class AppDeploymentTests
     }
 
     [TestCase( "{}", "1.2.3", "has no '//ck-package Some.Extension@<version>' line" )]
-    [TestCase( """{ "Types": [ "A.B, C", "*, C" ] }""", "1.2.3", "the App is restricted by its \"Types\" (the package '*, C')" )]
-    public void the_wrapper_project_needs_the_versions_and_a_playground_App( string app, string? version, string message )
+    public void the_wrapper_project_needs_the_versions_of_the_added_packages( string app, string? version, string message )
     {
         var (central, production) = CreateSolution( """{ "Deployment": { "Apps": { "$Front": { "Packages": [ "Some.Extension" ] } } } }""", app );
         var versions = new System.Collections.Generic.Dictionary<string, string>();
@@ -227,7 +226,7 @@ public class AppDeploymentTests
     }
 
     [Test]
-    public void a_playground_with_single_types_takes_the_added_packages()
+    public void an_App_with_single_types_takes_the_added_packages()
     {
         var (central, production) = CreateSolution( """{ "Deployment": { "Apps": { "$Front": { "Packages": [ "Some.Extension" ] } } } }""",
                                                     """{ "Types": [ "A.B, C" ] }""" );

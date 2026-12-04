@@ -88,8 +88,8 @@ return await CK.Setup.AppDeployment.RunAsync( args );
   //ck-package CK.Ng.AppHost.DesktopNgApp@x.y.z
   //ck-package CK.AppHost.DesktopNgApp.Engine@x.y.z
   ```
-- **The App must be a playground:** the set of an App restricted by a package of its `"Types"` is the closure of its
-  packages, the added packages would be out of it, so it is an error. A playground (single types or not) takes them.
+- **The added packages are packages of the App:** the packages of an App are the references of its project, and the
+  wrapper project references the original App project and the added packages.
 
 ## What the build of a deployment never does
 

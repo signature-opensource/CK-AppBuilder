@@ -393,16 +393,8 @@ public static partial class AppDeployment
                                                         IReadOnlyDictionary<string, string> packageVersions )
     {
         bool success = true;
-        // A restricted App (a package in its "Types") has the closure of its packages: the added packages would be out of
-        // its set. A playground (no package, single types or not) has every Model package that it references.
-        var restrictedBy = app.Configuration.TryGetSection( "Types" )?.GetChildren()
-                              .Select( t => t.Value != null && Setup.TypeNamePattern.TryGetPackageName( t.Value, out var p, out _ ) ? p : null )
-                              .FirstOrDefault( p => p != null );
-        if( restrictedBy != null )
-        {
-            monitor.Error( $"The deployment '{deployment.Name}' adds packages to the {app}, but the App is restricted by its \"Types\" (the package '*, {restrictedBy}'): its set is the closure of its packages, the added packages would be out of it." );
-            success = false;
-        }
+        // The packages of an App are the references of its project: the added packages are references of the wrapper
+        // project (with the original App project), the engine discovers them in its folder.
         var references = new List<(string Id, string Version)>();
         foreach( var p in packages )
         {
