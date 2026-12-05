@@ -97,7 +97,7 @@ public class ConfigurableTypeSectionsTests
         File.WriteAllText( builder.AppendPart( "ckonf.json" ), $$"""
             {
               {{rootKeys}}
-              "Apps": [ { "Name": "$Back1" {{back1Keys}} }, { "Name": "$Back2" }, { "Name": "$Back3" } ]
+              "Apps": { "$Back1": { {{back1Keys.TrimStart().TrimStart( ',' )}} }, "$Back2": {}, "$Back3": {} }
             }
             """ );
         foreach( var a in new[] { "Back1", "Back2", "Back3" } )
@@ -236,7 +236,7 @@ public class ConfigurableTypeSectionsTests
 
     [TestCase( """, "Runner": false """, "The singleton 'Runner' can't be false." )]
     [TestCase( """, "Runner": { "Unknown": 1 } """, "Unknown" )]
-    [TestCase( """, "Runner": { "Delay": -1 } """, "'ckonf:Apps:0:Runner:Delay' is negative." )]
+    [TestCase( """, "Runner": { "Delay": -1 } """, "'ckonf:Apps:$Back1:Runner:Delay' is negative." )]
     [TestCase( """, "Runner": { "Fast": true } """, "Fast" )]
     public void an_invalid_section_of_a_singleton_is_an_error( string back1Keys, string expected )
     {
