@@ -61,14 +61,14 @@ public class AppDeploymentTests
     }
 
     // A solution with one AppContext "Front" (its App "$Front" in "Front/Sample.Front.App"), and a "#Production" deployment.
-    static (CentralConfiguration Central, CentralDeployment Production) CreateSolution( string production, string app = "{}" )
+    static (CentralConfiguration Central, CentralDeployment Production) CreateSolution( string production, string app = "{}", string deploymentName = "#Production" )
     {
         var root = NewFolder();
         var central = $$"""
             { "Domain": "Sample", "AppContexts": { "Front": { "RootPath": "Front", "App": {{app}} } } }
             """;
         File.WriteAllText( root.AppendPart( CentralConfiguration.FileName ), central );
-        var deployment = root.AppendPart( CentralDeployment.FolderName ).AppendPart( "#Production" );
+        var deployment = root.AppendPart( CentralDeployment.FolderName ).AppendPart( deploymentName );
         Directory.CreateDirectory( deployment );
         File.WriteAllText( deployment.AppendPart( CentralConfiguration.FileName ), production );
         var c = CentralConfiguration.Parse( TestHelper.Monitor, root.AppendPart( CentralConfiguration.FileName ), central ).ShouldNotBeNull();
@@ -114,6 +114,18 @@ public class AppDeploymentTests
         text.ShouldContain( "<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>" );
         text.ShouldContain( $"""<ProjectReference Include="{Path.Combine( "..", "..", "..", "..", "..", "Front", "Sample.Front.App", "Sample.Front.App.csproj" )}" />""" );
         text.ShouldContain( """<PackageReference Include="Some.Extension" Version="1.2.3" />""" );
+    }
+
+    [Test]
+    public void the_publication_properties_comment_writes_the_deployment_name_as_it_is()
+    {
+        var (central, rd) = CreateSolution( """{ "Deployment": { "Publish": { "RuntimeIdentifier": "linux-x64" } } }""", deploymentName: "#R&D" );
+        var project = AppProject( central );
+        AppDeployment.WritePublishProperties( project, rd, "$Front" );
+        var text = File.ReadAllText( project );
+        text.ShouldContain( "<!-- The publication properties of the deployment '#R&D' (CK.AppDeployment). -->",
+                            customMessage: "An XML comment is not decoded: no escaping in it (only '--' is forbidden)." );
+        text.ShouldContain( "<RuntimeIdentifier>linux-x64</RuntimeIdentifier>" );
     }
 
     // An "obj/project.assets.json" whose package "CK.StObj.Model" ([assembly: RequiredEngine( "CK.StObj.Runtime" )]) is the

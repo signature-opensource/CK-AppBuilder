@@ -307,7 +307,7 @@ public static partial class AppDeployment
 
     // The publication properties of an App, in a PropertyGroup at the end of its copied host project: they apply to the
     // host only (a global property would reach the generated builder that runs during its build).
-    static void WritePublishProperties( NormalizedPath project, CentralDeployment deployment, string appName )
+    internal static void WritePublishProperties( NormalizedPath project, CentralDeployment deployment, string appName )
     {
         var properties = deployment.Settings.GetPublishProperties( appName );
         if( properties.Count == 0 ) return;
@@ -316,7 +316,7 @@ public static partial class AppDeployment
         if( end < 0 ) return;
         var nl = Environment.NewLine;
         var group = new System.Text.StringBuilder();
-        group.Append( "  <!-- The publication properties of the deployment '" ).Append( System.Security.SecurityElement.Escape( deployment.Name ) )
+        group.Append( "  <!-- The publication properties of the deployment '" ).Append( deployment.Name.Replace( "--", "- -" ) )
              .Append( "' (CK.AppDeployment). -->" ).Append( nl ).Append( "  <PropertyGroup>" ).Append( nl );
         foreach( var (name, value) in properties )
         {
