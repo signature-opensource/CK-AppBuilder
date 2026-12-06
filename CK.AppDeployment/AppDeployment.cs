@@ -207,13 +207,18 @@ public static partial class AppDeployment
             if( copies.Count > appHosts.Count + 1 )
             {
                 var generatedBuilder = copies[builderProject.Value];
-                if( await RunProcessAsync( monitor, "dotnet", ["restore", generatedBuilder], builderFolder ).ConfigureAwait( false ) != 0 )
-                {
-                    monitor.Error( $"The restore of the generated Builder '{generatedBuilder}' failed." );
-                    return false;
-                }
-                var missing = FindMissingEngines( monitor, builderFolder.Combine( "obj/project.assets.json" ) );
-                if( missing == null || !AddEngineReferences( monitor, deployment, generatedBuilder, missing, packageVersions, out var engines ) ) return false;
+                var engines = await AddMissingEnginesAsync( monitor,
+                                                            deployment,
+                                                            generatedBuilder,
+                                                            builderFolder.Combine( "obj/project.assets.json" ),
+                                                            packageVersions,
+                                                            async () =>
+                                                            {
+                                                                if( await RunProcessAsync( monitor, "dotnet", ["restore", generatedBuilder], builderFolder ).ConfigureAwait( false ) == 0 ) return true;
+                                                                monitor.Error( $"The restore of the generated Builder '{generatedBuilder}' failed." );
+                                                                return false;
+                                                            } ).ConfigureAwait( false );
+                if( engines == null ) return false;
                 foreach( var (_, _, project) in appHosts ) addedEngines[project] = engines;
             }
             foreach( var (o, copy, project) in appHosts )
@@ -523,8 +528,45 @@ public static partial class AppDeployment
     }
 
     /// <summary>
+    /// Restores a generated Builder and adds the engines that its closure misses (<see cref="AddEngineReferences"/>) until
+    /// it misses none: an added engine can bring a package that requires another engine (CK.StObj.Runtime requires
+    /// CK.StObj.Engine).
+    /// </summary>
+    /// <param name="monitor">The monitor to use.</param>
+    /// <param name="deployment">The deployment.</param>
+    /// <param name="builderProject">The generated Builder project.</param>
+    /// <param name="assetsFile">The "obj/project.assets.json" that the restore writes.</param>
+    /// <param name="packageVersions">The versions of the <c>//ck-package</c> lines of the script.</param>
+    /// <param name="restoreAsync">Restores the Builder: false on error (the error is logged).</param>
+    /// <returns>The engines added, with their versions, or null on error.</returns>
+    internal static async Task<IReadOnlyList<(string Id, string Version)>?> AddMissingEnginesAsync( IActivityMonitor monitor,
+                                                                                                     CentralDeployment deployment,
+                                                                                                     NormalizedPath builderProject,
+                                                                                                     NormalizedPath assetsFile,
+                                                                                                     IReadOnlyDictionary<string, string> packageVersions,
+                                                                                                     Func<Task<bool>> restoreAsync )
+    {
+        var all = new List<(string Id, string Version)>();
+        for(; ; )
+        {
+            if( !await restoreAsync().ConfigureAwait( false ) ) return null;
+            var missing = FindMissingEngines( monitor, assetsFile );
+            if( missing == null ) return null;
+            if( missing.Count == 0 ) return all;
+            var again = missing.Keys.FirstOrDefault( e => all.Any( a => a.Id.Equals( e, StringComparison.OrdinalIgnoreCase ) ) );
+            if( again != null )
+            {
+                monitor.Error( $"The engine '{again}' is added to '{builderProject}' but its assembly is not in the restored closure." );
+                return null;
+            }
+            if( !AddEngineReferences( monitor, deployment, builderProject, missing, packageVersions, out var added ) ) return null;
+            all.AddRange( added );
+        }
+    }
+
+    /// <summary>
     /// Adds to a generated Builder the engines that the packages of the deployment require and that its closure doesn't
-    /// have (see <see cref="FindMissingEngines"/>): their versions are the <c>//ck-package</c> lines of the script (a Model
+    /// have (see <see cref="FindMissingEngines"/>), in a single group (a second call adds to it): their versions are the <c>//ck-package</c> lines of the script (a Model
     /// and its Engine may be in different repositories: the version of an engine is the one of the World).
     /// </summary>
     /// <param name="monitor">The monitor to use.</param>
@@ -556,22 +598,33 @@ public static partial class AppDeployment
         }
         if( !success ) return false;
         var text = File.ReadAllText( builderProject );
-        var end = text.LastIndexOf( "</Project>", StringComparison.Ordinal );
-        if( end < 0 )
-        {
-            monitor.Error( $"No '</Project>' in '{builderProject}'." );
-            return false;
-        }
         var nl = Environment.NewLine;
-        var group = new System.Text.StringBuilder();
-        group.Append( "  <!-- The engines that the packages of the deployment '" ).Append( deployment.Name.Replace( "--", "- -" ) )
-             .Append( "' require (CK.AppDeployment). -->" ).Append( nl ).Append( "  <ItemGroup>" ).Append( nl );
+        var lines = new System.Text.StringBuilder();
         foreach( var (id, version) in references )
         {
-            group.Append( "    <PackageReference Include=\"" ).Append( id ).Append( "\" Version=\"" ).Append( version ).Append( "\" />" ).Append( nl );
+            lines.Append( "    <PackageReference Include=\"" ).Append( id ).Append( "\" Version=\"" ).Append( version ).Append( "\" />" ).Append( nl );
         }
-        group.Append( "  </ItemGroup>" ).Append( nl );
-        File.WriteAllText( builderProject, text.Substring( 0, end ) + group + text.Substring( end ) );
+        const string marker = "' require (CK.AppDeployment). -->";
+        int existing = text.IndexOf( marker, StringComparison.Ordinal );
+        int close = existing < 0 ? -1 : text.IndexOf( "  </ItemGroup>", existing, StringComparison.Ordinal );
+        if( close >= 0 )
+        {
+            text = text.Insert( close, lines.ToString() );
+        }
+        else
+        {
+            var end = text.LastIndexOf( "</Project>", StringComparison.Ordinal );
+            if( end < 0 )
+            {
+                monitor.Error( $"No '</Project>' in '{builderProject}'." );
+                return false;
+            }
+            var group = new System.Text.StringBuilder();
+            group.Append( "  <!-- The engines that the packages of the deployment '" ).Append( deployment.Name.Replace( "--", "- -" ) )
+                 .Append( marker ).Append( nl ).Append( "  <ItemGroup>" ).Append( nl ).Append( lines ).Append( "  </ItemGroup>" ).Append( nl );
+            text = text.Substring( 0, end ) + group + text.Substring( end );
+        }
+        File.WriteAllText( builderProject, text );
         monitor.Info( $"Engines added to '{builderProject}': '{references.Select( r => $"{r.Id}@{r.Version}" ).Concatenate( "', '" )}'." );
         added = references;
         return true;
