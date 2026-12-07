@@ -641,13 +641,13 @@ public static partial class AppDeployment
 
     // Copies the files that git tracks in a project folder (a host: without its "Properties"), the project references
     // re-targeted: on the copies when the referenced project is copied, on the original otherwise.
-    static bool CopyProject( IActivityMonitor monitor,
-                             NormalizedPath root,
-                             NormalizedPath source,
-                             NormalizedPath target,
-                             IReadOnlyList<string> tracked,
-                             IReadOnlyDictionary<string, NormalizedPath> copies,
-                             bool isHost )
+    internal static bool CopyProject( IActivityMonitor monitor,
+                                      NormalizedPath root,
+                                      NormalizedPath source,
+                                      NormalizedPath target,
+                                      IReadOnlyList<string> tracked,
+                                      IReadOnlyDictionary<string, NormalizedPath> copies,
+                                      bool isHost )
     {
         var prefix = source.RemovePrefix( root ).Path + '/';
         var files = tracked.Where( f => f.StartsWith( prefix, StringComparison.OrdinalIgnoreCase ) )
@@ -670,7 +670,9 @@ public static partial class AppDeployment
                 var text = File.ReadAllText( to );
                 var retargeted = ProjectReference().Replace( text, m =>
                 {
-                    var referenced = new NormalizedPath( Path.GetFullPath( Path.Combine( source, m.Groups[2].Value ) ) );
+                    // MSBuild reads '\' and '/' in a project file, .NET outside Windows only '/': a reference written
+                    // on Windows ("..\X\X.csproj") must find its copy there too.
+                    var referenced = new NormalizedPath( Path.GetFullPath( Path.Combine( source, m.Groups[2].Value.Replace( '\\', '/' ) ) ) );
                     var actual = copies.TryGetValue( referenced, out var copy ) ? copy : referenced;
                     return m.Groups[1].Value + Path.GetRelativePath( target, actual ) + m.Groups[3].Value;
                 } );
