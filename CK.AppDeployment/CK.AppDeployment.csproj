@@ -7,6 +7,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CK.Engine.Configuration" Version="36.0.2-0.uc.6" />
+    <PackageReference Include="CK.Xml.Transform" Version="4.0.0-0.uc.1.ci.9" />
     <PackageReference Include="CSemVer" Version="13.0.0" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,6 @@
 using CK.Core;
+using CK.Transform.Core;
+using CK.Xml.Transform;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -224,7 +226,7 @@ public static partial class AppDeployment
             foreach( var (o, copy, project) in appHosts )
             {
                 if( !CopyProject( monitor, central.RootFolder, o.HostProjectFolder, copy, tracked, copies, isHost: true ) ) return false;
-                WritePublishProperties( project, deployment, o.Name );
+                if( !WritePublishProperties( monitor, project, deployment, o.Name ) ) return false;
                 hosts.Add( (project, o) );
             }
         }
@@ -312,24 +314,55 @@ public static partial class AppDeployment
 
     // The publication properties of an App, in a PropertyGroup at the end of its copied host project: they apply to the
     // host only (a global property would reach the generated builder that runs during its build).
-    internal static void WritePublishProperties( NormalizedPath project, CentralDeployment deployment, string appName )
+    internal static bool WritePublishProperties( IActivityMonitor monitor, NormalizedPath project, CentralDeployment deployment, string appName )
     {
         var properties = deployment.Settings.GetPublishProperties( appName );
-        if( properties.Count == 0 ) return;
-        var text = File.ReadAllText( project );
-        var end = text.LastIndexOf( "</Project>", StringComparison.Ordinal );
-        if( end < 0 ) return;
-        var nl = Environment.NewLine;
-        var group = new System.Text.StringBuilder();
-        group.Append( "  <!-- The publication properties of the deployment '" ).Append( deployment.Name.Replace( "--", "- -" ) )
-             .Append( "' (CK.AppDeployment). -->" ).Append( nl ).Append( "  <PropertyGroup>" ).Append( nl );
-        foreach( var (name, value) in properties )
+        if( properties.Count == 0 ) return true;
+        return EditProject( monitor, project, ( editor, root ) =>
         {
-            group.Append( "    <" ).Append( name ).Append( '>' ).Append( System.Security.SecurityElement.Escape( value ) )
-                 .Append( "</" ).Append( name ).Append( '>' ).Append( nl );
+            // An XML comment only forbids "--": the name is written as it is.
+            var group = editor.AddXmlElement( root, $"""
+                <!-- The publication properties of the deployment '{deployment.Name.Replace( "--", "- -" )}' (CK.AppDeployment). -->
+                <PropertyGroup />
+                """ );
+            foreach( var (name, value) in properties )
+            {
+                if( group == null ) return false;
+                group = editor.AddXmlElement( group, $"<{name}>{XmlEncoding.EscapeText( value )}</{name}>" )?.ParentElement;
+            }
+            return group != null;
+        } );
+    }
+
+    // Parses a project file with the XML language, calls the edit on its root element and writes it on success.
+    static bool EditProject( IActivityMonitor monitor, NormalizedPath project, Func<SourceCodeEditor, XmlElementSpan, bool> edit )
+    {
+        var r = new XmlAnalyzer().TryParse( monitor, File.ReadAllText( project ) );
+        if( r == null )
+        {
+            monitor.Error( $"Unable to parse '{project}'." );
+            return false;
         }
-        group.Append( "  </PropertyGroup>" ).Append( nl );
-        File.WriteAllText( project, text.Substring( 0, end ) + group + text.Substring( end ) );
+        var root = r.SourceCode.GetXmlRootElement();
+        if( root == null || !root.HasName( "Project", StringComparison.OrdinalIgnoreCase ) )
+        {
+            monitor.Error( $"No <Project> root element in '{project}'." );
+            return false;
+        }
+        using( var editor = new SourceCodeEditor( monitor, r.SourceCode ) )
+        {
+            if( !edit( editor, root ) || editor.HasError ) return false;
+        }
+        File.WriteAllText( project, r.SourceCode.ToString() );
+        return true;
+    }
+
+    // Reads a project file with the XML language (null on error).
+    static SourceCode? ReadProject( IActivityMonitor monitor, NormalizedPath project )
+    {
+        var r = new XmlAnalyzer().TryParse( monitor, File.ReadAllText( project ) );
+        if( r == null ) monitor.Error( $"Unable to parse '{project}'." );
+        return r?.SourceCode;
     }
 
     /// <summary>
@@ -410,8 +443,12 @@ public static partial class AppDeployment
                 success = false;
             }
         }
-        var targetFramework = TargetFramework().Match( File.ReadAllText( appProject ) );
-        if( !targetFramework.Success )
+        var appCode = ReadProject( monitor, appProject );
+        if( appCode == null ) return null;
+        var targetFramework = appCode.SelectXmlElements( "Project/PropertyGroup/TargetFramework", StringComparison.OrdinalIgnoreCase )
+                                     .Select( e => e.Text )
+                                     .FirstOrDefault( f => f.Length > 0 );
+        if( targetFramework == null )
         {
             monitor.Error( $"No <TargetFramework> in '{appProject}': the wrapper project of the {app} targets the framework of its \".App\" project." );
             success = false;
@@ -431,7 +468,7 @@ public static partial class AppDeployment
             .Append( " and the packages that the deployment '" ).Append( deployment.Name.Replace( "--", "- -" ) ).Append( "' adds to it. -->" ).Append( nl )
             .Append( "<Project Sdk=\"Microsoft.NET.Sdk\">" ).Append( nl )
             .Append( "  <PropertyGroup>" ).Append( nl )
-            .Append( "    <TargetFramework>" ).Append( targetFramework.Groups[1].Value.Trim() ).Append( "</TargetFramework>" ).Append( nl )
+            .Append( "    <TargetFramework>" ).Append( targetFramework ).Append( "</TargetFramework>" ).Append( nl )
             .Append( "    <IsPackable>false</IsPackable>" ).Append( nl )
             .Append( "    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>" ).Append( nl )
             .Append( "  </PropertyGroup>" ).Append( nl )
@@ -446,9 +483,6 @@ public static partial class AppDeployment
         monitor.Info( $"Wrapper project '{project}' written: the {app} and '{references.Select( r => $"{r.Id}@{r.Version}" ).Concatenate( "', '" )}'." );
         return project;
     }
-
-    [GeneratedRegex( "<TargetFramework>([^<]+)</TargetFramework>" )]
-    private static partial Regex TargetFramework();
 
     /// <summary>
     /// Finds the engines that the closure of a restored project requires and doesn't have: the
@@ -597,38 +631,61 @@ public static partial class AppDeployment
             }
         }
         if( !success ) return false;
-        var text = File.ReadAllText( builderProject );
-        var nl = Environment.NewLine;
-        var lines = new System.Text.StringBuilder();
-        foreach( var (id, version) in references )
-        {
-            lines.Append( "    <PackageReference Include=\"" ).Append( id ).Append( "\" Version=\"" ).Append( version ).Append( "\" />" ).Append( nl );
-        }
-        const string marker = "' require (CK.AppDeployment). -->";
-        int existing = text.IndexOf( marker, StringComparison.Ordinal );
-        int close = existing < 0 ? -1 : text.IndexOf( "  </ItemGroup>", existing, StringComparison.Ordinal );
-        if( close >= 0 )
-        {
-            text = text.Insert( close, lines.ToString() );
-        }
-        else
-        {
-            var end = text.LastIndexOf( "</Project>", StringComparison.Ordinal );
-            if( end < 0 )
+        // The engines are added to the ItemGroup labeled by EnginesLabel (created at the end of the project).
+        if( !EditProject( monitor, builderProject, ( editor, root ) =>
             {
-                monitor.Error( $"No '</Project>' in '{builderProject}'." );
-                return false;
-            }
-            var group = new System.Text.StringBuilder();
-            group.Append( "  <!-- The engines that the packages of the deployment '" ).Append( deployment.Name.Replace( "--", "- -" ) )
-                 .Append( marker ).Append( nl ).Append( "  <ItemGroup>" ).Append( nl ).Append( lines ).Append( "  </ItemGroup>" ).Append( nl );
-            text = text.Substring( 0, end ) + group + text.Substring( end );
+                var group = root.ElementsNamed( "ItemGroup", StringComparison.OrdinalIgnoreCase )
+                                .FirstOrDefault( g => g.GetAttribute( "Label", StringComparison.OrdinalIgnoreCase ) == EnginesLabel )
+                            ?? editor.AddXmlElement( root, $"""
+                                   <!-- The engines that the packages of the deployment '{deployment.Name.Replace( "--", "- -" )}' require (CK.AppDeployment). -->
+                                   <ItemGroup Label="{EnginesLabel}" />
+                                   """ );
+                foreach( var (id, version) in references )
+                {
+                    if( group == null ) return false;
+                    group = editor.AddXmlElement( group, $"""<PackageReference Include={XmlEncoding.QuoteAttributeValue( id )} Version={XmlEncoding.QuoteAttributeValue( version )} />""" )?.ParentElement;
+                }
+                return group != null;
+            } ) )
+        {
+            return false;
         }
-        File.WriteAllText( builderProject, text );
         monitor.Info( $"Engines added to '{builderProject}': '{references.Select( r => $"{r.Id}@{r.Version}" ).Concatenate( "', '" )}'." );
         added = references;
         return true;
     }
+
+    // Re-targets the project references of a project copied from the source folder to the target one: on the copies when
+    // the referenced project is copied, on the original otherwise.
+    internal static bool RetargetProjectReferences( IActivityMonitor monitor,
+                                                    NormalizedPath project,
+                                                    NormalizedPath source,
+                                                    NormalizedPath target,
+                                                    IReadOnlyDictionary<string, NormalizedPath> copies )
+    {
+        return EditProject( monitor, project, ( editor, root ) =>
+        {
+            // An edit invalidates the elements: the n-th reference is read again after each one.
+            for( int i = 0; ; ++i )
+            {
+                var reference = editor.Code.GetAllXmlElements()
+                                           .Where( e => e.HasName( "ProjectReference", StringComparison.OrdinalIgnoreCase ) )
+                                           .ElementAtOrDefault( i );
+                if( reference == null ) return true;
+                var include = reference.GetAttribute( "Include", StringComparison.OrdinalIgnoreCase );
+                if( include == null ) continue;
+                var referenced = new NormalizedPath( Path.GetFullPath( Path.Combine( source, include ) ) );
+                var actual = copies.TryGetValue( referenced, out var copy ) ? copy : referenced;
+                if( !editor.SetXmlAttribute( reference, "Include", Path.GetRelativePath( target, actual ), StringComparison.OrdinalIgnoreCase ) )
+                {
+                    return false;
+                }
+            }
+        } );
+    }
+
+    // The label of the ItemGroup of the engines added to a generated Builder.
+    const string EnginesLabel = "Engines (CK.AppDeployment)";
 
     // The single ".csproj" of a project folder.
     static NormalizedPath? FindProject( IActivityMonitor monitor, NormalizedPath folder )
@@ -665,16 +722,11 @@ public static partial class AppDeployment
             var to = target.Combine( f );
             Directory.CreateDirectory( to.RemoveLastPart() );
             File.Copy( source.Combine( f ), to, overwrite: true );
-            if( f.EndsWith( ".csproj", StringComparison.OrdinalIgnoreCase ) && !f.Contains( '/' ) )
+            if( f.EndsWith( ".csproj", StringComparison.OrdinalIgnoreCase )
+                && !f.Contains( '/' )
+                && !RetargetProjectReferences( monitor, to, source, target, copies ) )
             {
-                var text = File.ReadAllText( to );
-                var retargeted = ProjectReference().Replace( text, m =>
-                {
-                    var referenced = new NormalizedPath( Path.GetFullPath( Path.Combine( source, m.Groups[2].Value ) ) );
-                    var actual = copies.TryGetValue( referenced, out var copy ) ? copy : referenced;
-                    return m.Groups[1].Value + Path.GetRelativePath( target, actual ) + m.Groups[3].Value;
-                } );
-                File.WriteAllText( to, retargeted );
+                return false;
             }
         }
         monitor.Info( $"{files.Count} file(s) of '{source}' copied in '{target}'." );
@@ -701,9 +753,6 @@ public static partial class AppDeployment
             }
         }
     }
-
-    [GeneratedRegex( """(<ProjectReference\s+Include=")([^"]+)(")""" )]
-    private static partial Regex ProjectReference();
 
     // The CSemVer informational version of the build ("{version}/{sha}/{date}"): the commit being built is the HEAD of the
     // repository (CKli runs the script on the checked out build commit).
