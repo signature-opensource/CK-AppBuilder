@@ -61,14 +61,14 @@ public class AppDeploymentTests
     }
 
     // A solution with one AppContext "Front" (its App "$Front" in "Front/Sample.Front.App"), and a "#Production" deployment.
-    static (CentralConfiguration Central, CentralDeployment Production) CreateSolution( string production, string app = "{}" )
+    static (CentralConfiguration Central, CentralDeployment Production) CreateSolution( string production, string app = "{}", string deploymentName = "#Production" )
     {
         var root = NewFolder();
         var central = $$"""
             { "Domain": "Sample", "AppContexts": { "Front": { "RootPath": "Front", "App": {{app}} } } }
             """;
         File.WriteAllText( root.AppendPart( CentralConfiguration.FileName ), central );
-        var deployment = root.AppendPart( CentralDeployment.FolderName ).AppendPart( "#Production" );
+        var deployment = root.AppendPart( CentralDeployment.FolderName ).AppendPart( deploymentName );
         Directory.CreateDirectory( deployment );
         File.WriteAllText( deployment.AppendPart( CentralConfiguration.FileName ), production );
         var c = CentralConfiguration.Parse( TestHelper.Monitor, root.AppendPart( CentralConfiguration.FileName ), central ).ShouldNotBeNull();
@@ -114,6 +114,18 @@ public class AppDeploymentTests
         text.ShouldContain( "<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>" );
         text.ShouldContain( $"""<ProjectReference Include="{Path.Combine( "..", "..", "..", "..", "..", "Front", "Sample.Front.App", "Sample.Front.App.csproj" )}" />""" );
         text.ShouldContain( """<PackageReference Include="Some.Extension" Version="1.2.3" />""" );
+    }
+
+    [Test]
+    public void the_publication_properties_comment_writes_the_deployment_name_as_it_is()
+    {
+        var (central, rd) = CreateSolution( """{ "Deployment": { "Publish": { "RuntimeIdentifier": "linux-x64" } } }""", deploymentName: "#R&D" );
+        var project = AppProject( central );
+        AppDeployment.WritePublishProperties( project, rd, "$Front" );
+        var text = File.ReadAllText( project );
+        text.ShouldContain( "<!-- The publication properties of the deployment '#R&D' (CK.AppDeployment). -->",
+                            customMessage: "An XML comment is not decoded: no escaping in it (only '--' is forbidden)." );
+        text.ShouldContain( "<RuntimeIdentifier>linux-x64</RuntimeIdentifier>" );
     }
 
     // An "obj/project.assets.json" whose package "CK.StObj.Model" ([assembly: RequiredEngine( "CK.StObj.Runtime" )]) is the
@@ -187,6 +199,54 @@ public class AppDeploymentTests
     }
 
     [Test]
+    public async System.Threading.Tasks.Task an_added_engine_can_bring_what_requires_another_engine_Async()
+    {
+        // CK.StObj.Model requires CK.StObj.Runtime that requires CK.StObj.Engine: the second is only seen once the first
+        // is in the restored closure.
+        var (_, production) = CreateSolution( """{ "Deployment": { "Apps": { "$Front": { "Packages": [ "Some.Extension" ] } } } }""" );
+        var builder = NewFolder().AppendPart( "Front.Builder.csproj" );
+        File.WriteAllText( builder, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <PackageReference Include="CK.AppBuilder" Version="1.0.0" />
+              </ItemGroup>
+            </Project>
+            """ );
+        var assets = builder.RemoveLastPart().Combine( "obj/project.assets.json" );
+        Directory.CreateDirectory( assets.RemoveLastPart() );
+        var output = AppContext.BaseDirectory.Replace( '\\', '/' );
+        int restores = 0;
+        // The fake restore: the closure is CK.StObj.Model and the packages that the Builder references (their assemblies
+        // are the ones of the test's output).
+        System.Threading.Tasks.Task<bool> RestoreAsync()
+        {
+            ++restores;
+            var packages = System.Text.RegularExpressions.Regex.Matches( File.ReadAllText( builder ), "PackageReference Include=\"([^\"]+)\"" )
+                                                               .Select( m => m.Groups[1].Value )
+                                                               .Where( id => id != "CK.AppBuilder" )
+                                                               .Prepend( "CK.StObj.Model" );
+            var targets = string.Join( ", ", packages.Select( id => $$"""
+                "{{id}}/1.0.0": { "type": "package", "runtime": { "{{id}}.dll": {} } }
+                """ ) );
+            var libraries = string.Join( ", ", packages.Select( id => $$"""
+                "{{id}}/1.0.0": { "type": "package", "path": "." }
+                """ ) );
+            File.WriteAllText( assets, $$"""
+                { "version": 3, "targets": { "net10.0": { {{targets}} } }, "libraries": { {{libraries}} }, "packageFolders": { "{{output}}": {} } }
+                """ );
+            return System.Threading.Tasks.Task.FromResult( true );
+        }
+        var versions = new System.Collections.Generic.Dictionary<string, string> { ["CK.StObj.Runtime"] = "2.0.0", ["CK.StObj.Engine"] = "3.0.0" };
+        var added = (await AppDeployment.AddMissingEnginesAsync( TestHelper.Monitor, production, builder, assets, versions, RestoreAsync )).ShouldNotBeNull();
+        added.ShouldBe( [("CK.StObj.Runtime", "2.0.0"), ("CK.StObj.Engine", "3.0.0")] );
+        restores.ShouldBe( 3, "Until nothing is missing." );
+        var text = File.ReadAllText( builder );
+        text.ShouldContain( """<PackageReference Include="CK.StObj.Runtime" Version="2.0.0" />""" );
+        text.ShouldContain( """<PackageReference Include="CK.StObj.Engine" Version="3.0.0" />""" );
+        text.Split( "The engines that the packages of the deployment" ).Length.ShouldBe( 2, "A single group of engines." );
+    }
+
+    [Test]
     public void the_published_architecture_ends_with_the_publication()
     {
         var text = AppDeployment.DescribePublication( "1.0.0", "1.0.0/abc/2026-11-27",
@@ -204,9 +264,7 @@ public class AppDeploymentTests
     }
 
     [TestCase( "{}", "1.2.3", "has no '//ck-package Some.Extension@<version>' line" )]
-    [TestCase( """{ "Types": [ "A.B, C" ] }""", "1.2.3", "the App has \"Types\"" )]
-    [TestCase( """{ "Assemblies": [ "C" ] }""", "1.2.3", "the App has \"Assemblies\"" )]
-    public void the_wrapper_project_needs_the_versions_and_a_discovered_App( string app, string? version, string message )
+    public void the_wrapper_project_needs_the_versions_of_the_added_packages( string app, string? version, string message )
     {
         var (central, production) = CreateSolution( """{ "Deployment": { "Apps": { "$Front": { "Packages": [ "Some.Extension" ] } } } }""", app );
         var versions = new System.Collections.Generic.Dictionary<string, string>();
@@ -225,5 +283,21 @@ public class AppDeploymentTests
                          .ShouldBeNull();
             texts.ShouldContain( t => t.Contains( message ) );
         }
+    }
+
+    [Test]
+    public void an_App_with_single_types_takes_the_added_packages()
+    {
+        var (central, production) = CreateSolution( """{ "Deployment": { "Apps": { "$Front": { "Packages": [ "Some.Extension" ] } } } }""",
+                                                    """{ "Types": [ "A.B, C" ] }""" );
+        var deployed = production.Configuration.AllApps.Single();
+        AppDeployment.WriteWrapperProject( TestHelper.Monitor,
+                                           production,
+                                           deployed,
+                                           AppProject( central ),
+                                           central.RootFolder.Combine( "Deployment/.build/Production/Front/Sample.Front.App" ),
+                                           production.Settings.GetPackages( deployed.Name ),
+                                           new System.Collections.Generic.Dictionary<string, string> { ["Some.Extension"] = "1.2.3" } )
+                     .ShouldNotBeNull();
     }
 }

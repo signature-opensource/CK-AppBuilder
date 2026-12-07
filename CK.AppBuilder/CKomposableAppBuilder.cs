@@ -280,7 +280,7 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                 s.Invoke( monitor, b );
             }
             // The hosts' "appsettings.json" are projections of the App's configuration.
-            if( app != null && !app.WriteProjections( monitor ) ) return 1;
+            if( app != null && !app.WriteProjections( monitor, isDeployment: deployment != null ) ) return 1;
             // The engine receives the configuration of the AppContext: its handlers read the Compile view of the
             // configurable real objects and singletons from it, and the whole model of a configurable real object for an action at build time
             // (with the development secrets, never in the build of a deployment).

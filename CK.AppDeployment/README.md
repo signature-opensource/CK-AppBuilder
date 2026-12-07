@@ -82,14 +82,15 @@ return await CK.Setup.AppDeployment.RunAsync( args );
   `[RequiredEngine]` of the assemblies of its closure are read from their metadata (nothing is loaded), and an engine
   that the closure doesn't have becomes a `PackageReference` of the generated Builder (never of the host). Its version is
   its own `//ck-package` line (a Model and its Engine may be in different repositories): a required engine without its
-  line is an error that names the line to add.
+  line is an error that names the line to add. An added engine can bring a package that requires another engine
+  (CK.StObj.Runtime requires CK.StObj.Engine): the Builder is restored again until its closure misses none.
 
   ```csharp
   //ck-package CK.Ng.AppHost.DesktopNgApp@x.y.z
   //ck-package CK.AppHost.DesktopNgApp.Engine@x.y.z
   ```
-- **The App must discover its folder:** an App whose type set is restricted (`"Assemblies"` or `"Types"`) would ignore
-  the added packages, so it is an error.
+- **The added packages are packages of the App:** the packages of an App are the references of its project, and the
+  wrapper project references the original App project and the added packages.
 
 ## What the build of a deployment never does
 
