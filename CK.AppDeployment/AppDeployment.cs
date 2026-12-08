@@ -674,7 +674,9 @@ public static partial class AppDeployment
                 if( reference == null ) return true;
                 var include = reference.GetAttribute( "Include", StringComparison.OrdinalIgnoreCase );
                 if( include == null ) continue;
-                var referenced = new NormalizedPath( Path.GetFullPath( Path.Combine( source, include ) ) );
+                // MSBuild reads '\' and '/' in a project file, .NET outside Windows only '/': a reference written
+                // on Windows ("..\X\X.csproj") must find its copy there too.
+                var referenced = new NormalizedPath( Path.GetFullPath( Path.Combine( source, include.Replace( '\\', '/' ) ) ) );
                 var actual = copies.TryGetValue( referenced, out var copy ) ? copy : referenced;
                 if( !editor.SetXmlAttribute( reference, "Include", Path.GetRelativePath( target, actual ), StringComparison.OrdinalIgnoreCase ) )
                 {
