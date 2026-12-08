@@ -123,9 +123,11 @@ public class AppDeploymentTests
     public void the_copied_host_references_the_copied_Builder_whatever_the_separator( char separator )
     {
         var root = NewFolder();
-        var host = root.Combine( "Front/Front.Host" );
-        Directory.CreateDirectory( host );
-        File.WriteAllText( host.AppendPart( "Front.Host.csproj" ), $$"""
+        var source = root.Combine( "Front/Front.Host" );
+        var target = root.Combine( "Deployment/.build/Production/Front/Front.Host" );
+        Directory.CreateDirectory( target );
+        var project = target.AppendPart( "Front.Host.csproj" );
+        File.WriteAllText( project, $$"""
             <Project Sdk="Microsoft.NET.Sdk">
               <ItemGroup>
                 <ProjectReference Include="..{{separator}}Sample.Front.App{{separator}}Sample.Front.App.csproj" />
@@ -133,17 +135,14 @@ public class AppDeploymentTests
               </ItemGroup>
             </Project>
             """ );
-        var target = root.Combine( "Deployment/.build/Production/Front/Front.Host" );
-        var copiedBuilder = root.Combine( "Deployment/.build/Production/Front/Front.Builder/Front.Builder.csproj" );
-        var copies = new System.Collections.Generic.Dictionary<string, NormalizedPath>
+        var copies = new System.Collections.Generic.Dictionary<string, NormalizedPath>( StringComparer.OrdinalIgnoreCase )
         {
-            [root.Combine( "Front/Front.Builder/Front.Builder.csproj" )] = copiedBuilder
+            [root.Combine( "Front/Front.Builder/Front.Builder.csproj" )] = root.Combine( "Deployment/.build/Production/Front/Front.Builder/Front.Builder.csproj" )
         };
 
-        AppDeployment.CopyProject( TestHelper.Monitor, root, host, target, ["Front/Front.Host/Front.Host.csproj"], copies, isHost: true )
-                     .ShouldBeTrue();
+        AppDeployment.RetargetProjectReferences( TestHelper.Monitor, project, source, target, copies ).ShouldBeTrue();
 
-        var text = File.ReadAllText( target.AppendPart( "Front.Host.csproj" ) );
+        var text = File.ReadAllText( project );
         text.ShouldContain( $"""<ProjectReference Include="{Path.Combine( "..", "Front.Builder", "Front.Builder.csproj" )}" ReferenceOutputAssembly="false" """ );
         text.ShouldContain( $"""<ProjectReference Include="{Path.Combine( "..", "..", "..", "..", "..", "Front", "Sample.Front.App", "Sample.Front.App.csproj" )}" />""" );
     }
@@ -153,11 +152,59 @@ public class AppDeploymentTests
     {
         var (central, rd) = CreateSolution( """{ "Deployment": { "Publish": { "RuntimeIdentifier": "linux-x64" } } }""", deploymentName: "#R&D" );
         var project = AppProject( central );
-        AppDeployment.WritePublishProperties( project, rd, "$Front" );
+        AppDeployment.WritePublishProperties( TestHelper.Monitor, project, rd, "$Front" ).ShouldBeTrue();
         var text = File.ReadAllText( project );
         text.ShouldContain( "<!-- The publication properties of the deployment '#R&D' (CK.AppDeployment). -->",
                             customMessage: "An XML comment is not decoded: no escaping in it (only '--' is forbidden)." );
         text.ShouldContain( "<RuntimeIdentifier>linux-x64</RuntimeIdentifier>" );
+        text.ReplaceLineEndings( "\n" ).ShouldBe( """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+              </PropertyGroup>
+              <!-- The publication properties of the deployment '#R&D' (CK.AppDeployment). -->
+              <PropertyGroup>
+                <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+              </PropertyGroup>
+            </Project>
+            """.ReplaceLineEndings( "\n" ), "The comments and the layout of the project are kept." );
+    }
+
+    [Test]
+    public void the_project_references_of_a_copied_project_are_retargeted()
+    {
+        var root = NewFolder();
+        var source = root.Combine( "Src/Host" );
+        var target = root.Combine( "Deployment/.build/Host" );
+        Directory.CreateDirectory( target );
+        var project = target.AppendPart( "Host.csproj" );
+        File.WriteAllText( project, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <!-- The App: copied. -->
+                <ProjectReference Include="../App/App.csproj" />
+                <!-- Not copied: the original. -->
+                <projectreference include='../Other/Other.csproj' />
+                <!-- <ProjectReference Include="../Commented/Commented.csproj" /> -->
+              </ItemGroup>
+            </Project>
+            """ );
+        var copies = new System.Collections.Generic.Dictionary<string, NormalizedPath>( StringComparer.OrdinalIgnoreCase )
+        {
+            [root.Combine( "Src/App/App.csproj" )] = root.Combine( "Deployment/.build/App/App.csproj" )
+        };
+        AppDeployment.RetargetProjectReferences( TestHelper.Monitor, project, source, target, copies ).ShouldBeTrue();
+        File.ReadAllText( project ).ReplaceLineEndings( "\n" ).ShouldBe( $$"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <!-- The App: copied. -->
+                <ProjectReference Include="{{Path.Combine( "..", "App", "App.csproj" )}}" />
+                <!-- Not copied: the original. -->
+                <projectreference include='{{Path.Combine( "..", "..", "..", "Src", "Other", "Other.csproj" )}}' />
+                <!-- <ProjectReference Include="../Commented/Commented.csproj" /> -->
+              </ItemGroup>
+            </Project>
+            """.ReplaceLineEndings( "\n" ), "A reference in a comment is ignored, the names are case insensitive." );
     }
 
     // An "obj/project.assets.json" whose package "CK.StObj.Model" ([assembly: RequiredEngine( "CK.StObj.Runtime" )]) is the
@@ -228,6 +275,26 @@ public class AppDeploymentTests
         text.ShouldContain( """<PackageReference Include="Some.Engine" Version="2.0.0" />""" );
         text.ShouldContain( "The engines that the packages of the deployment '#Production' require" );
         text.TrimEnd().ShouldEndWith( "</Project>" );
+
+        // A second call (an added engine requires another one) adds to the same ItemGroup.
+        missing = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IReadOnlyList<string>>
+        {
+            ["Other.Engine"] = ["Some.Engine"]
+        };
+        AppDeployment.AddEngineReferences( TestHelper.Monitor, production, builder, missing, new System.Collections.Generic.Dictionary<string, string> { ["Other.Engine"] = "3.0.0" }, out _ )
+                     .ShouldBeTrue();
+        File.ReadAllText( builder ).ReplaceLineEndings( "\n" ).ShouldBe( """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <PackageReference Include="CK.AppBuilder" Version="1.0.0" />
+              </ItemGroup>
+              <!-- The engines that the packages of the deployment '#Production' require (CK.AppDeployment). -->
+              <ItemGroup Label="Engines (CK.AppDeployment)">
+                <PackageReference Include="Some.Engine" Version="2.0.0" />
+                <PackageReference Include="Other.Engine" Version="3.0.0" />
+              </ItemGroup>
+            </Project>
+            """.ReplaceLineEndings( "\n" ) );
     }
 
     [Test]

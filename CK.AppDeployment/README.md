@@ -32,6 +32,10 @@ For each deployment and each AppContext that it deploys (`"Deployment": { "AppCo
      original `.App` folder (`Deployment/.build/Production/Front/Front.App/Front.App.Deployment.csproj`): it references the
      original `.App` project and the added packages, and the copies reference it instead of the original.
 
+   The copied project files are edited with the XML language of
+   [CK.Xml.Transform](https://github.com/signature-opensource/CK-Transform/blob/stable/CK.Xml.Transform/README.md): an
+   edit changes only its elements, the comments and the layout are kept (a reference in a comment is ignored).
+
    The outputs of a previous run (`bin`, `obj`, `node_modules`, the installed packages of the client applications: their
    yarn cache and Plug'n'Play files) are kept: the builds are incremental. A failing
    deployment is a triplet that can be opened and built by hand.
@@ -80,7 +84,8 @@ return await CK.Setup.AppDeployment.RunAsync( args );
   (`buildTransitive`: they reach the host through the wrapper). CK.AppDeployment only adds it.
 - **The engines it requires are added to the generated Builder:** the generated Builder is restored, the
   `[RequiredEngine]` of the assemblies of its closure are read from their metadata (nothing is loaded), and an engine
-  that the closure doesn't have becomes a `PackageReference` of the generated Builder (never of the host). Its version is
+  that the closure doesn't have becomes a `PackageReference` of the generated Builder (never of the host), in its
+  `<ItemGroup Label="Engines (CK.AppDeployment)">` (added at the end of the project). Its version is
   its own `//ck-package` line (a Model and its Engine may be in different repositories): a required engine without its
   line is an error that names the line to add. An added engine can bring a package that requires another engine
   (CK.StObj.Runtime requires CK.StObj.Engine): the Builder is restored again until its closure misses none.
