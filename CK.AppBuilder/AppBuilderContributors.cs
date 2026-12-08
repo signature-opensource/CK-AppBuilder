@@ -91,7 +91,7 @@ static class AppBuilderContributors
     {
         var types = new List<Type>();
         bool success = true;
-        foreach( var file in Directory.EnumerateFiles( folder, "*.dll" ).Order( StringComparer.OrdinalIgnoreCase ) )
+        foreach( var file in GetAssemblyFiles( folder ) )
         {
             var fileName = Path.GetFileName( file );
             // The framework and the third party libraries don't declare contributors.
@@ -127,6 +127,20 @@ static class AppBuilderContributors
             }
         }
         return success ? types : null;
+
+        // The assemblies of the folder are the ones of the process (its deps.json, the trusted platform assemblies):
+        // a file left by an earlier build (a renamed project) is not one of them and is ignored.
+        static IEnumerable<string> GetAssemblyFiles( string folder )
+        {
+            var files = Directory.EnumerateFiles( folder, "*.dll" );
+            if( AppContext.GetData( "TRUSTED_PLATFORM_ASSEMBLIES" ) is string tpa )
+            {
+                var trusted = new HashSet<string>( tpa.Split( Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries ),
+                                                   OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal );
+                files = files.Where( f => trusted.Contains( Path.GetFullPath( f ) ) );
+            }
+            return files.Order( StringComparer.OrdinalIgnoreCase );
+        }
     }
 
     // Orders the contributors: the requirements (the constructor parameters and the [Requires]) come first, the

@@ -77,7 +77,8 @@ builds it without running it (the check builds it this way, then runs it with `-
 ## The contributors
 
 The builder finds the contributors (`[assembly: AppBuilderContributor( typeof( MyContributor ) )]`) in its own folder:
-nothing to write in the "XXX.Builder" project. It runs them before the engine.
+nothing to write in the "XXX.Builder" project. It runs them before the engine. Only the assemblies of the builder
+(its `deps.json`) are read: a file left in the folder by an earlier build (a renamed project) is ignored.
 
 - **A contributor is ordered like any resource group:** its `[Requires]` and `[RequiredBy]` (and their `[Optional...]`
   variants: an optional one is ignored when its target is not a contributor of the builder) are read by the reader of
