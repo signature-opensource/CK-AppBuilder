@@ -6,8 +6,8 @@
     <InternalsVisibleTo Include="CK.AppBuilder.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="CK.Engine.Configuration" Version="36.0.2-0.uc-linux" />
-    <PackageReference Include="CK.Xml.Transform" Version="4.0.0-0.uc.2" />
+    <PackageReference Include="CK.Engine.Configuration" Version="36.0.2-0.uc-linux.0.ci.158" />
+    <PackageReference Include="CK.Xml.Transform" Version="4.0.0-0.uc-linux.0.ci.13" />
     <PackageReference Include="CSemVer" Version="13.0.0" />
   </ItemGroup>
 </Project>
