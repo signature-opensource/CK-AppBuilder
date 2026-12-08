@@ -38,7 +38,7 @@ public static partial class AppDeployment
     /// <summary>
     /// The folder of the generated builders and hosts, in the "Deployment" folder (ignored by git).
     /// </summary>
-    public const string WorkFolderName = ".build";
+    public const string WorkFolderName = CentralDeployment.WorkFolderName;
 
     /// <summary>
     /// The folder of the assets, in the "Deployment" folder (CKli's: emptied before the run, its folders are zipped).
@@ -135,7 +135,7 @@ public static partial class AppDeployment
         {
             using( monitor.OpenInfo( $"Building the deployment '{d.Name}' (asset '{d.AssetName}')." ) )
             {
-                if( !await BuildAsync( monitor, central, d, version, informationalVersion, work.AppendPart( d.AssetName ), deploymentFolder.AppendPart( AssetsFolderName ), tracked, packageVersions ).ConfigureAwait( false ) )
+                if( !await BuildAsync( monitor, central, d, version, informationalVersion, deploymentFolder.AppendPart( AssetsFolderName ), tracked, packageVersions ).ConfigureAwait( false ) )
                 {
                     return false;
                 }
@@ -149,7 +149,6 @@ public static partial class AppDeployment
                                         CentralDeployment deployment,
                                         string version,
                                         string informationalVersion,
-                                        NormalizedPath work,
                                         NormalizedPath assets,
                                         IReadOnlyList<string> tracked,
                                         IReadOnlyDictionary<string, string> packageVersions )
@@ -166,7 +165,7 @@ public static partial class AppDeployment
                 return false;
             }
             // The generated Builder keeps the path of the original one ("Front/Front.Builder"), its hosts are next to it.
-            var builderFolder = work.Combine( original.BuilderFolder.RemovePrefix( central.RootFolder ) );
+            var builderFolder = CentralDeployment.GetGeneratedBuilderFolder( deployment.Name, original );
             var builderProject = FindProject( monitor, original.BuilderFolder );
             if( builderProject == null ) return false;
             var copies = new Dictionary<string, NormalizedPath>( StringComparer.OrdinalIgnoreCase )
@@ -196,7 +195,7 @@ public static partial class AppDeployment
                     copies.Add( appProject.Value, wrapper.Value );
                 }
                 // Next to the generated Builder, named like the original (its projection says so).
-                var copy = builderFolder.RemoveLastPart().AppendPart( o.HostProjectFolder.LastPart );
+                var copy = CentralDeployment.GetGeneratedHostFolder( deployment.Name, o );
                 var copiedProject = copy.AppendPart( Path.GetFileName( hostProject ) );
                 copies.Add( hostProject, copiedProject );
                 appHosts.Add( (o, copy, copiedProject) );

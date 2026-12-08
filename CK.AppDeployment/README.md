@@ -20,7 +20,8 @@ For each deployment and each AppContext that it deploys (`"Deployment": { "AppCo
 
 1. **It generates a triplet** in `Deployment/.build/{AssetName}/` (ignored by git; the asset name drops the `#` and maps
    `/` to `.`: `Production`, `Paris.Shop.Staging`), with the path of the original Builder
-   (`Deployment/.build/Production/Front/Front.Builder`):
+   (`Deployment/.build/Production/Front/Front.Builder`; these paths are `CentralDeployment.GetWorkFolder`,
+   `GetGeneratedBuilderFolder` and `GetGeneratedHostFolder`):
    - the Builder: a copy of the files that git tracks in the original one (without its `ckonf.json`), and a
      `ckonf.deployment.json` that makes it build the deployment: it projects the merged configuration of the
      deployment in its `ckonf.json`;
