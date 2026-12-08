@@ -221,6 +221,7 @@ public class ConfigurableTypeSectionsTests
         // The host: the burnt values are not written, the root keys that the App doesn't own are projected as they are
         // and listed in the architecture.
         app.WriteProjections( TestHelper.Monitor ).ShouldBeTrue();
+        app.WriteArchitecture( TestHelper.Monitor ).ShouldBeTrue();
         var projected = ReadAppSettings( back1 );
         projected.GetChildren().Select( c => c.Key ).ShouldBe( ["Runner", "Logging"] );
         projected["Runner:Cultures"].ShouldBeNull();

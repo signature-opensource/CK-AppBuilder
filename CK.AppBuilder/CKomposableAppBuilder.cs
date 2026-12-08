@@ -279,13 +279,17 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             {
                 s.Invoke( monitor, b );
             }
-            // The hosts' "appsettings.json" are projections of the App's configuration.
+            // The hosts' "appsettings.json" are projections of the App's configuration (their "architecture.md" is
+            // written after the run, with what the engines computed).
             if( app != null && !app.WriteProjections( monitor, isDeployment: deployment != null ) ) return 1;
             // The engine receives the configuration of the AppContext: its handlers read the Compile view of the
             // configurable real objects and singletons from it, and the whole model of a configurable real object for an action at build time
             // (with the development secrets, never in the build of a deployment).
             var engineResult = await b.EngineConfiguration.RunAsync( monitor, appSets?.AssemblyResult, app?.Configuration, devSecrets, deployment != null ).ConfigureAwait( false );
-            return engineResult != null && engineResult.Status != RunStatus.Failed ? 0 : 1;
+            if( engineResult == null || engineResult.Status == RunStatus.Failed ) return 1;
+            // What the engines computed: the "architecture.json" and the "architecture.md" of the hosts, after a
+            // successful run only (the last ones stay, as the generated code).
+            return app == null || AppDescriptionFiles.Write( monitor, app, engineResult ) ? 0 : 1;
         }
         catch( Exception ex )
         {

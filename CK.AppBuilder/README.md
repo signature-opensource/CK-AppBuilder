@@ -14,6 +14,14 @@ of the assemblies), and writes the `appsettings.json` of the hosts: the `ckonf.j
 contributors' contract are described in [the App builder model](https://github.com/signature-opensource/CK-ResourceSpace/blob/stable/CK.Engine.Configuration/AppBuilder/README.md)
 (CK.Engine.Configuration). Without `ckonf.json`, the `CKSetup.xml` of the Builder configures the engine.
 
+**After a successful run, what the engines computed** (the `AppDescription` of each App, CK.Engine.Core: the Cris
+commands and their handlers, for instance) is written next to the `appsettings.json` of each host: the JSON of its
+sections in `architecture.json` (for the tools: the configurator reads it), their Markdown at the end of the
+`architecture.md`, that is written then (`AppDescriptionFiles`). Both are deterministic (sections ordered by name, no
+date, no path of the build machine): commit them with the `appsettings.json`. A failed run writes neither: the last
+ones stay, as the generated code. A deployment's generated Builder writes them in the deployed host; the publication
+copies the `architecture.md` only.
+
 The engine receives the configuration of the AppContext as the Builder read it (`AppContextConfiguration.Configuration`:
 the `ckonf.json` without its `"$LOCK"`): its handlers read the Compile view of the configurable real objects and
 singletons from it (`TryReadConfiguration` of CK.Engine.Core), and the whole model of a configurable real object for an action on the
