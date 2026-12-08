@@ -3,8 +3,13 @@
   <!-- The builder runs after its build, unless CKAppBuilderRunAfterBuild is false (the check of a configuration builds it,
        then runs it with its check argument). -->
   <Target Name="RunMeAfterBuild" AfterTargets="PostBuildEvent" Condition="'$(CKAppBuilderRunAfterBuild)' != 'false'">
+    <PropertyGroup>
+      <!-- The executable of the project has no extension outside Windows. -->
+      <_CKAppBuilderExecutable>$(MSBuildProjectDirectory)/$(OutputPath)$(AssemblyName)</_CKAppBuilderExecutable>
+      <_CKAppBuilderExecutable Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(_CKAppBuilderExecutable).exe</_CKAppBuilderExecutable>
+    </PropertyGroup>
     <Delete Files="LastRun.log" />
-    <Exec Command="&quot;$(MSBuildProjectDirectory)\$(OutputPath)$(AssemblyName).exe&quot;" />
+    <Exec Command="&quot;$(_CKAppBuilderExecutable)&quot;" />
   </Target>
 
 </Project>

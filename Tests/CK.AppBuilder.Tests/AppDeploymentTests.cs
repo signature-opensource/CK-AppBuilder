@@ -116,6 +116,37 @@ public class AppDeploymentTests
         text.ShouldContain( """<PackageReference Include="Some.Extension" Version="1.2.3" />""" );
     }
 
+    // A project file written on Windows separates with '\': the copy of the host must still reference the copied Builder
+    // (the one that writes the deployment's manifest), on every OS.
+    [TestCase( '\\' )]
+    [TestCase( '/' )]
+    public void the_copied_host_references_the_copied_Builder_whatever_the_separator( char separator )
+    {
+        var root = NewFolder();
+        var source = root.Combine( "Front/Front.Host" );
+        var target = root.Combine( "Deployment/.build/Production/Front/Front.Host" );
+        Directory.CreateDirectory( target );
+        var project = target.AppendPart( "Front.Host.csproj" );
+        File.WriteAllText( project, $$"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <ProjectReference Include="..{{separator}}Sample.Front.App{{separator}}Sample.Front.App.csproj" />
+                <ProjectReference Include="..{{separator}}Front.Builder{{separator}}Front.Builder.csproj" ReferenceOutputAssembly="false" Private="false" />
+              </ItemGroup>
+            </Project>
+            """ );
+        var copies = new System.Collections.Generic.Dictionary<string, NormalizedPath>( StringComparer.OrdinalIgnoreCase )
+        {
+            [root.Combine( "Front/Front.Builder/Front.Builder.csproj" )] = root.Combine( "Deployment/.build/Production/Front/Front.Builder/Front.Builder.csproj" )
+        };
+
+        AppDeployment.RetargetProjectReferences( TestHelper.Monitor, project, source, target, copies ).ShouldBeTrue();
+
+        var text = File.ReadAllText( project );
+        text.ShouldContain( $"""<ProjectReference Include="{Path.Combine( "..", "Front.Builder", "Front.Builder.csproj" )}" ReferenceOutputAssembly="false" """ );
+        text.ShouldContain( $"""<ProjectReference Include="{Path.Combine( "..", "..", "..", "..", "..", "Front", "Sample.Front.App", "Sample.Front.App.csproj" )}" />""" );
+    }
+
     [Test]
     public void the_publication_properties_comment_writes_the_deployment_name_as_it_is()
     {
