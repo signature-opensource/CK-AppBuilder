@@ -90,5 +90,6 @@ nothing to write in the "XXX.Builder" project. It runs them before the engine. O
 ## The engines
 
 The engines that the models of the Apps require (their `[RequiredEngine]`, and the ones these engines require) must be
-loadable from the builder's folder: the builder references them. Before the run, the engine checks it and one error
-lists the missing ones with the models that require them (`CKEngine.CheckRequiredEngines`).
+loadable from the builder's folder: the builder references them. The builder checks it as soon as the type sets of the
+Apps are computed, before the contributors run (they and the restrictions of the configuration come from the engines),
+and one error lists the missing ones with the models that require them (`CKEngine.CheckRequiredEngines`).

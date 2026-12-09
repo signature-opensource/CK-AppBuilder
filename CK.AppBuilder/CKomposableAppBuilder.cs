@@ -228,8 +228,8 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                 Throw.DebugAssert( configuration != null );
                 // The type sets of the Apps: their configurable real objects and singletons are found in them. The analysis
                 // of the assemblies is done once: the engine run reuses it.
-                appSets = BinPathTypeGroup.Run( monitor, configuration );
-                if( appSets == null || !appSets.Success ) return 1;
+                appSets = ComputeAppSets( monitor, configuration );
+                if( appSets == null ) return 1;
                 // The secrets of the development: for the engines that need a value at build time (a database setup) and
                 // the secrets of the Compile level (burnt). The build of a deployment reads only the latter, from the folder
                 // of secrets named by CK_SECRETS_DIRECTORY.
@@ -303,6 +303,19 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             var d = GrandOutput.Default;
             if( d != null ) await d.DisposeAsync().ConfigureAwait( false );
         }
+    }
+
+    // The type sets of the Apps, or null on error. The engines that their Models require are checked here, before the
+    // contributors and the restrictions of the configuration that come from these engines: a missing engine is reported
+    // as such (and not as an unknown kind of anchors of a [ConfigurationLock]).
+    internal static BinPathTypeGroup.Result? ComputeAppSets( IActivityMonitor monitor, EngineConfiguration configuration )
+    {
+        var appSets = BinPathTypeGroup.Run( monitor, configuration );
+        return appSets != null
+               && appSets.Success
+               && CKEngine.CheckRequiredEngines( monitor, appSets.AssemblyCache )
+                ? appSets
+                : null;
     }
 
     static string? GetCheckFile()
