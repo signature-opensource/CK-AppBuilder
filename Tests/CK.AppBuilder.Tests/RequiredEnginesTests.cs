@@ -43,7 +43,7 @@ public class RequiredEnginesTests
         File.WriteAllText( root.AppendPart( "Sample.slnx" ), "<Solution />" );
         var builder = root.AppendPart( "Back.Builder" );
         Directory.CreateDirectory( builder );
-        File.WriteAllText( builder.AppendPart( "ckonf.json" ), """{ "App": {} }""" );
+        File.WriteAllText( builder.AppendPart( "ckonf.jsonc" ), """{ "App": {} }""" );
         Directory.CreateDirectory( root.AppendPart( "Back.App" ).Combine( "bin/Debug/net10.0" ) );
         Directory.CreateDirectory( root.AppendPart( "Back.Host" ) );
         AppContextConfiguration.Load( TestHelper.Monitor, builder, "bin/Debug/net10.0", null, out var engine ).ShouldNotBeNull();

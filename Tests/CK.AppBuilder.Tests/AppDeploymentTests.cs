@@ -67,11 +67,11 @@ public class AppDeploymentTests
         var central = $$"""
             { "Domain": "Sample", "AppContexts": { "Front": { "RootPath": "Front", "App": {{app}} } } }
             """;
-        File.WriteAllText( root.AppendPart( CentralConfiguration.FileName ), central );
+        File.WriteAllText( root.AppendPart( CK.Packaging.Abstractions.CKonfFile.FileName ), central );
         var deployment = root.AppendPart( CentralDeployment.FolderName ).AppendPart( deploymentName );
         Directory.CreateDirectory( deployment );
-        File.WriteAllText( deployment.AppendPart( CentralConfiguration.FileName ), production );
-        var c = CentralConfiguration.Parse( TestHelper.Monitor, root.AppendPart( CentralConfiguration.FileName ), central ).ShouldNotBeNull();
+        File.WriteAllText( deployment.AppendPart( CK.Packaging.Abstractions.CKonfFile.FileName ), production );
+        var c = CentralConfiguration.Parse( TestHelper.Monitor, root.AppendPart( CK.Packaging.Abstractions.CKonfFile.FileName ), central ).ShouldNotBeNull();
         var appFolder = c.AllApps.Single().AppProjectFolder;
         Directory.CreateDirectory( appFolder );
         File.WriteAllText( AppProject( c ), """

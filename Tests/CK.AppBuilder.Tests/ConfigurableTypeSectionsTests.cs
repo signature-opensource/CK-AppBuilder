@@ -86,7 +86,7 @@ public class BadRunSettings : IConfigurableSingletonAutoService
 public class ConfigurableTypeSectionsTests
 {
     // A solution with a "Backs.Builder" and the projects of the Apps "$Back1", "$Back2" and "$Back3", whose type sets are
-    // the given types. The "ckonf.json" has the given root keys (the real objects) and the given content of "$Back1".
+    // the given types. The "ckonf.jsonc" has the given root keys (the real objects) and the given content of "$Back1".
     static (AppContextConfiguration App, BinPathTypeGroup.Result Sets) Load( string rootKeys, Type[] back1, Type[] back2, Type[] back3, string back1Keys = "" )
     {
         NormalizedPath root = Path.Combine( Path.GetTempPath(), "CK.AppBuilder.Tests", Guid.NewGuid().ToString( "N" ) );
@@ -94,7 +94,7 @@ public class ConfigurableTypeSectionsTests
         File.WriteAllText( root.AppendPart( "Sample.slnx" ), "<Solution />" );
         var builder = root.AppendPart( "Backs.Builder" );
         Directory.CreateDirectory( builder );
-        File.WriteAllText( builder.AppendPart( "ckonf.json" ), $$"""
+        File.WriteAllText( builder.AppendPart( "ckonf.jsonc" ), $$"""
             {
               {{rootKeys}}
               "Apps": { "$Back1": { {{back1Keys.TrimStart().TrimStart( ',' )}} }, "$Back2": {}, "$Back3": {} }

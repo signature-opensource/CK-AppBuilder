@@ -9,7 +9,7 @@ namespace CK.Setup;
 
 /// <summary>
 /// Applies the restrictions of the configuration (see <see cref="AppContextConfiguration.ApplyLocks"/>) once the
-/// contributors have contributed: the <c>"$LOCK"</c> of the "ckonf.json" and the <see cref="ConfigurationLockAttribute"/>
+/// contributors have contributed: the <c>"$LOCK"</c> of the "ckonf.jsonc" and the <see cref="ConfigurationLockAttribute"/>
 /// of the configurable types of each App, in the sections of the type (its configurable name, unless a contributor
 /// resolves them: <see cref="IAppBuilderContributor.ResolveSections"/>). The sections of the configurable real objects
 /// and singletons are already declared, from their models (<see cref="ConfigurableTypeSections"/>). Then checks the secrets

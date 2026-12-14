@@ -1,7 +1,7 @@
 # CK.AppDeployment
 
 Builds the deployments of a CKomposable solution: the folders of its `Deployment` folder (next to its central
-`ckonf.json`) whose name starts with `#` (`#Production`, `Paris/Shop/#Staging`). A deployment is an overlay of the
+`ckonf.jsonc`) whose name starts with `#` (`#Production`, `Paris/Shop/#Staging`). A deployment is an overlay of the
 central configuration (see "The deployments" in [the App builder model](https://github.com/signature-opensource/CK-ResourceSpace/blob/stable/CK.Engine.Configuration/AppBuilder/README.md)).
 
 The solution's `Deployment/GenerateAssets.cs` is two lines:
@@ -22,9 +22,9 @@ For each deployment and each AppContext that it deploys (`"Deployment": { "AppCo
    `/` to `.`: `Production`, `Paris.Shop.Staging`), with the path of the original Builder
    (`Deployment/.build/Production/Front/Front.Builder`; these paths are `CentralDeployment.GetWorkFolder`,
    `GetGeneratedBuilderFolder` and `GetGeneratedHostFolder`):
-   - the Builder: a copy of the files that git tracks in the original one (without its `ckonf.json`), and a
+   - the Builder: a copy of the files that git tracks in the original one (without its `ckonf.jsonc`), and a
      `ckonf.deployment.json` that makes it build the deployment: it projects the merged configuration of the
-     deployment in its `ckonf.json`;
+     deployment in its `ckonf.jsonc`;
    - the hosts of its Apps: a copy of the files that git tracks in the original ones (named like them), without
      `Properties`;
    - the `.App` projects are not copied: the project references of the copies are re-targeted on the originals (and on
@@ -63,7 +63,7 @@ A deployment can add packages to an App: the App of the solution doesn't referen
 desktop packaging of a web application, for instance). The deployment names them, the script gives their versions:
 
 ```jsonc
-// Deployment/#Production/ckonf.json
+// Deployment/#Production/ckonf.jsonc
 "Deployment": { "Apps": { "$Front": { "Packages": [ "Some.Extension" ] } } }
 ```
 

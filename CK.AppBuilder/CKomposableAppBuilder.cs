@@ -24,13 +24,13 @@ namespace CK.Setup;
 ///     </item>
 ///     <item>The application to setup is a project named "XXX.Host".</item>
 /// </list>
-/// If a <c>ckonf.json</c> exists in the "XXX.Builder" project, it is the configuration of the AppContext that the Builder
+/// If a <c>ckonf.jsonc</c> exists in the "XXX.Builder" project, it is the configuration of the AppContext that the Builder
 /// manages: its App (or Apps: "$X" is the "X.App" and "X.Host" projects) with the configuration of their hosts (their
 /// "appsettings.json" are projections of it), its configurable real objects, and what the <see cref="IAppBuilderContributor"/>
 /// of the referenced engines deduce from them. An optional <c>CKSetup.xml</c> brings the engine aspects that are not deduced yet.
 /// <para>
-/// When the repository has a central configuration (a <c>ckonf.json</c> at its root: <see cref="CentralConfiguration"/>),
-/// the <c>ckonf.json</c> of the Builder is first written from it: the Builder "{RootPath}/{Name}.Builder" manages the
+/// When the repository has a central configuration (a <c>ckonf.jsonc</c> at its root: <see cref="CentralConfiguration"/>),
+/// the <c>ckonf.jsonc</c> of the Builder is first written from it: the Builder "{RootPath}/{Name}.Builder" manages the
 /// AppContext "Name" of its "AppContexts".
 /// </para>
 /// <para>
@@ -168,7 +168,7 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
             // The secrets of the development: none in the build of a deployment.
             IReadOnlyDictionary<string, string>? devSecrets = null;
             NormalizedPath ckSetupFile = builderFolder.AppendPart( "CKSetup.xml" );
-            // The central configuration of the repository, if any, is the source of the builder's "ckonf.json".
+            // The central configuration of the repository, if any, is the source of the builder's "ckonf.jsonc".
             if( !CentralConfiguration.TryLoad( monitor, builderFolder, out var central ) ) return 1;
             // A builder generated for a deployment (CK.AppDeployment) projects the deployment, not the central configuration.
             if( !CentralDeployment.TryReadBuilderFile( monitor, builderFolder, out var deploymentName, out var deployedAppContext ) ) return 1;
@@ -215,7 +215,12 @@ public sealed class CKomposableAppBuilder : ICKomposableAppBuilder
                     if( !d.WriteMergedFile( monitor, central ) ) return 1;
                 }
             }
-            if( File.Exists( builderFolder.AppendPart( AppContextConfiguration.FileName ) ) )
+            if( !CK.Packaging.Abstractions.CKonfFile.TryFind( builderFolder, out var builderFile, out var builderFileError ) )
+            {
+                monitor.Error( builderFileError );
+                return 1;
+            }
+            if( builderFile != null )
             {
                 // The builder's configuration is the source: the Apps, their hosts' "appsettings.json" and the real objects.
                 // An optional "CKSetup.xml" brings the engine aspects that are not deduced yet.

@@ -100,7 +100,7 @@ public static partial class AppDeployment
         if( !CentralConfiguration.TryLoad( monitor, folder, out var central ) ) return false;
         if( central == null )
         {
-            monitor.Error( $"No central configuration ('{CentralConfiguration.FileName}' at the root of the repository) above '{folder}'." );
+            monitor.Error( $"No central configuration ('{CK.Packaging.Abstractions.CKonfFile.FileName}' at the root of the repository) above '{folder}'." );
             return false;
         }
         if( !CentralDeployment.TryLoad( monitor, central, out var all ) ) return false;
@@ -201,7 +201,9 @@ public static partial class AppDeployment
                 appHosts.Add( (o, copy, copiedProject) );
             }
             if( !CopyProject( monitor, central.RootFolder, original.BuilderFolder, builderFolder, tracked, copies, isHost: false ) ) return false;
-            File.Delete( builderFolder.AppendPart( AppContextConfiguration.FileName ) );
+            // The copied configuration of the original Builder (of any name): the deployment writes its own.
+            File.Delete( builderFolder.AppendPart( CK.Packaging.Abstractions.CKonfFile.FileName ) );
+            File.Delete( builderFolder.AppendPart( CK.Packaging.Abstractions.CKonfFile.FallbackFileName ) );
             deployment.WriteBuilderFile( builderFolder, b.Name );
             // The added packages may require engines that the Builder doesn't reference: the restored closure of the
             // generated Builder (it references the wrappers) tells.

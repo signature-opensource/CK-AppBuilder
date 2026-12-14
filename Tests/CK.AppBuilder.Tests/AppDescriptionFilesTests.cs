@@ -50,7 +50,7 @@ public class AppDescriptionFilesTests
         File.WriteAllText( root.AppendPart( "Sample.slnx" ), "<Solution />" );
         var builder = root.AppendPart( "Backs.Builder" );
         Directory.CreateDirectory( builder );
-        File.WriteAllText( builder.AppendPart( "ckonf.json" ), """{ "Apps": { "$Back1": {}, "$Back2": {} } }""" );
+        File.WriteAllText( builder.AppendPart( "ckonf.jsonc" ), """{ "Apps": { "$Back1": {}, "$Back2": {} } }""" );
         foreach( var a in new[] { "Back1", "Back2" } )
         {
             Directory.CreateDirectory( root.AppendPart( $"{a}.App" ).Combine( "bin/Debug/net10.0" ) );

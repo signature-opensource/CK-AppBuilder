@@ -7,12 +7,12 @@ and the configurable real objects that they share), whose `Program.cs` is one li
 return await CK.Setup.CKomposableAppBuilder.RunAsync();
 ```
 
-The Builder reads its `ckonf.json` (the Apps of its AppContext and its configurable real objects), computes the type
+The Builder reads its `ckonf.jsonc` (the Apps of its AppContext and its configurable real objects), computes the type
 sets of its Apps, handles the configurable real objects and singletons (see below), runs the contributors of the
 engines it references, applies the restrictions, then the engine (that reuses the analysis
-of the assemblies), and writes the `appsettings.json` of the hosts: the `ckonf.json`, its projections and the
+of the assemblies), and writes the `appsettings.json` of the hosts: the `ckonf.jsonc`, its projections and the
 contributors' contract are described in [the App builder model](https://github.com/signature-opensource/CK-ResourceSpace/blob/stable/CK.Engine.Configuration/AppBuilder/README.md)
-(CK.Engine.Configuration). Without `ckonf.json`, the `CKSetup.xml` of the Builder configures the engine.
+(CK.Engine.Configuration). Without `ckonf.jsonc`, the `CKSetup.xml` of the Builder configures the engine.
 
 **After a successful run, what the engines computed** (the `AppDescription` of each App, CK.Engine.Core: the Cris
 commands and their handlers, for instance) is written next to the `appsettings.json` of each host: the JSON of its
@@ -23,13 +23,13 @@ ones stay, as the generated code. A deployment's generated Builder writes them i
 copies the `architecture.md` only.
 
 The engine receives the configuration of the AppContext as the Builder read it (`AppContextConfiguration.Configuration`:
-the `ckonf.json` without its `"$LOCK"`): its handlers read the Compile view of the configurable real objects and
+the `ckonf.jsonc` without its `"$LOCK"`): its handlers read the Compile view of the configurable real objects and
 singletons from it (`TryReadConfiguration` of CK.Engine.Core), and the whole model of a configurable real object for an action on the
 external world at build time (`GenContext.TryReadBuildConfiguration`): the Builder gives the engine the development
 secrets (none in the build of a deployment) and whether the build is a deployment build.
 
 **The configurable real objects and singletons** (`[ConfigurableRealObject( "X" )]`: a root key `"X"` of the
-`ckonf.json`; `[ConfigurableSingleton( "X" )]`: a root key `"X"` of an App) are handled by one pass, before the
+`ckonf.jsonc`; `[ConfigurableSingleton( "X" )]`: a root key `"X"` of an App) are handled by one pass, before the
 contributors (`ConfigurableTypeSections`):
 
 - **Found and checked once:** the configurable types of each type set (`ConfigurableTypes.TryCollect` of
@@ -37,7 +37,7 @@ contributors (`ConfigurableTypeSections`):
 - **A real object is the AppContext's:** its section is read and validated with its most specialized type in the
   whole AppContext (the unified group: the leaves of the Apps are on one chain of specializations) and can't be
   `false`. Each App whose type set holds it receives `"X"`, at its root, with the keys of its own most specialized
-  type (`AppContextConfiguration.ProjectRealObjects`). A root key of the `ckonf.json` that is not a real object of an
+  type (`AppContextConfiguration.ProjectRealObjects`). A root key of the `ckonf.jsonc` that is not a real object of an
   App is an error.
 - **In each App, a section is declared from its model** (the real objects it received, its singletons: the model is
   the most specialized type of the App): it is read at start (a `"$LOCK"` can restrict it), the `[Compile]` values
@@ -53,13 +53,13 @@ contributors (`ConfigurableTypeSections`):
 The host reads the same path, the root key `"X"`: the generated code gives the real object and the singleton their
 start values (CK.Engine).
 
-When the repository has a central configuration (a `ckonf.json` at its git root), the Builder first writes its own
-`ckonf.json` from its AppContext in it (with the contributors' `IAppBuilderContributor.ProjectFromCentral`): a Builder
+When the repository has a central configuration (a `ckonf.jsonc` at its git root), the Builder first writes its own
+`ckonf.jsonc` from its AppContext in it (with the contributors' `IAppBuilderContributor.ProjectFromCentral`): a Builder
 whose AppContext is not in its `"AppContexts"` (the Builder "{RootPath}/{Name}.Builder" manages the AppContext "Name")
 is an error.
 
 A Builder generated for a deployment (by [CK.AppDeployment](../CK.AppDeployment/README.md): its folder has a
-`ckonf.deployment.json`) writes its `ckonf.json` from the merged configuration of the deployment instead
+`ckonf.deployment.json`) writes its `ckonf.jsonc` from the merged configuration of the deployment instead
 (`AppBuilderContext.Deployment` is set), reads only the secrets of the Compile level (burnt, from the folder named by
 the `CK_SECRETS_DIRECTORY` environment variable), and writes the manifest of each of its hosts
 (`$StObjGen/Deployment.manifest`).
@@ -67,7 +67,7 @@ the `CK_SECRETS_DIRECTORY` environment variable), and writes the manifest of eac
 **The check of the configuration:** `dotnet run --property:CKAppBuilderRunAfterBuild=false --project X.Builder -- --check <file>` (`CKomposableAppBuilder.CheckArgument`; see below for the property)
 runs the builder up to the restrictions (the projection, the real objects and the singletons, the contributors, the locks, the secrets and the
 values per deployment of the deployments) and stops before the engine: no generated code, no database setup, no
-`appsettings.json` of the hosts (the builder's own `ckonf.json` and the merged files of the deployments are written, as
+`appsettings.json` of the hosts (the builder's own `ckonf.jsonc` and the merged files of the deployments are written, as
 by every run). Its warnings and errors are written in the file, `{ "Success": false, "Entries": [ { "Level": "Error",
 "Text": "..." } ] }`, and an error is a non zero exit code. The configurator checks the documents it saves with it.
 
