@@ -164,7 +164,7 @@ static class ConfigurableTypeSections
     static void DeclareSecretsAndPerDeployment( AppConfiguration a, ConfigurationModelDescription d, string path )
     {
         foreach( var p in d.GetPerDeploymentPaths() ) a.AddPerDeploymentKey( $"{path}:{p}" );
-        foreach( var p in d.GetSecretPaths() ) a.AddSecretKey( $"{path}:{p}" );
+        foreach( var s in d.GetSecrets() ) a.AddSecretKey( $"{path}:{s.Path}", s.IsOptional, s.DevDefault );
     }
 
     static bool TryGetDescription( IActivityMonitor monitor, ConfigurableType c, out ConfigurationModelDescription description )

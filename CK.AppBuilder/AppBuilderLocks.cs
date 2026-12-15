@@ -14,7 +14,9 @@ namespace CK.Setup;
 /// resolves them: <see cref="IAppBuilderContributor.ResolveSections"/>). The sections of the configurable real objects
 /// and singletons are already declared, from their models (<see cref="ConfigurableTypeSections"/>). Then checks the secrets
 /// (<see cref="AppContextConfiguration.CheckSecrets"/>) with the secrets of the models of the same types read in anchors
-/// (<see cref="IAppBuilderContributor.ResolveModel"/>: their <see cref="ConfigurationSecretValue"/> properties), and the
+/// (<see cref="IAppBuilderContributor.ResolveModel"/>: their <see cref="ConfigurationSecretValue"/> properties) and applies
+/// what their code says (<see cref="AppContextConfiguration.ApplySecretDeclarations"/>: the optional handles, the templates
+/// of the development defaults), and the
 /// values per deployment of the deployments of the solution (<see cref="CentralDeployment.CheckPerDeployment"/>) with
 /// their <see cref="ConfigurationPerDeploymentAttribute"/> (on the type, or on a property of its model). The kinds of
 /// anchors that the contributors declare (<see cref="IAppBuilderContributor.SectionKinds"/>) are declared in every App
@@ -48,7 +50,7 @@ static class AppBuilderLocks
             {
                 var locks = t.Type.GetCustomAttributes<ConfigurationLockAttribute>( inherit: false ).ToList();
                 var perDeployment = t.Type.GetCustomAttributes<ConfigurationPerDeploymentAttribute>( inherit: false ).Select( p => p.Path ).ToList();
-                var secrets = new List<string>();
+                var secrets = new List<ConfigurationSecretPath>();
                 // The model of a type read in anchors: its secrets and its values per deployment, in the anchors of its kind.
                 if( contributors.Select( c => c.ResolveModel( t.Type ) ).FirstOrDefault( m => m != null ) is { } model )
                 {
@@ -58,7 +60,7 @@ static class AppBuilderLocks
                         success = false;
                         continue;
                     }
-                    secrets.AddRange( description.GetSecretPaths().Select( p => $"{model.Kind}:{p}" ) );
+                    secrets.AddRange( description.GetSecrets().Select( s => s with { Path = $"{model.Kind}:{s.Path}" } ) );
                     perDeployment.AddRange( description.GetPerDeploymentPaths().Select( p => $"{model.Kind}:{p}" ) );
                 }
                 if( (locks.Count == 0 && secrets.Count == 0 && perDeployment.Count == 0) || !t.TryGetConfigurableType( monitor, out var attr ) || attr == null ) continue;
@@ -76,7 +78,7 @@ static class AppBuilderLocks
                     if( !byApp.TryGetValue( a, out var list ) ) byApp.Add( a, list = new List<PackageConfigurationLock>() );
                     list.AddRange( locks.Select( l => new PackageConfigurationLock( t.CSharpName, sections, l ) ) );
                     if( !secretsByApp.TryGetValue( a, out var sList ) ) secretsByApp.Add( a, sList = new List<PackageConfigurationSecret>() );
-                    sList.AddRange( secrets.Select( s => new PackageConfigurationSecret( t.CSharpName, sections, s ) ) );
+                    sList.AddRange( secrets.Select( s => new PackageConfigurationSecret( t.CSharpName, sections, s.Path, s.IsOptional, s.DevDefault ) ) );
                     if( !perDeploymentByApp.TryGetValue( a, out var pList ) ) perDeploymentByApp.Add( a, pList = new List<PackageConfigurationPerDeployment>() );
                     pList.AddRange( perDeployment.Select( p => new PackageConfigurationPerDeployment( t.CSharpName, sections, p ) ) );
                 }
@@ -84,7 +86,9 @@ static class AppBuilderLocks
         }
         if( !success
             || !configuration.ApplyLocks( monitor, a => byApp.GetValueOrDefault( a ) ?? [], buildSecrets )
-            || !configuration.CheckSecrets( monitor, a => secretsByApp.GetValueOrDefault( a ) ?? [] ) )
+            || !configuration.CheckSecrets( monitor, a => secretsByApp.GetValueOrDefault( a ) ?? [] )
+            // What the code says of the secrets: the optional handles, the templates of the development defaults.
+            || !configuration.ApplySecretDeclarations( monitor, a => secretsByApp.GetValueOrDefault( a ) ?? [], deployment != null, central?.Domain ) )
         {
             return false;
         }
