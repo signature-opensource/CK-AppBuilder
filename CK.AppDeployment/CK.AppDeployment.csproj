@@ -10,7 +10,7 @@
     <!-- CKonfFile, the name of the configuration file (its compile assets don't flow to the consumers: CK.SVersion
          would replace the CSemVer types in the CK.Core namespace). -->
     <PackageReference Include="CK.Packaging.Abstractions" Version="0.8.0" PrivateAssets="compile" />
-    <PackageReference Include="CK.Xml.Transform" Version="4.0.1-0.configurator" />
+    <PackageReference Include="CK.Xml.Transform" Version="4.0.1-0.configurator.0.ci.4" />
     <PackageReference Include="CSemVer" Version="13.0.0" />
   </ItemGroup>
 </Project>
