@@ -17,7 +17,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CK.Monitoring" Version="28.0.0" />
-    <PackageReference Include="CK.ConfigurationReader" Version="0.1.1-0.immutable-poco.0.ci.5" />
-    <PackageReference Include="CK.Engine" Version="37.0.1-0.immutable-poco.0.ci.39" />
+    <PackageReference Include="CK.ConfigurationReader" Version="0.1.1-0.immutable-poco.0.ci.6" />
+    <PackageReference Include="CK.Engine" Version="37.0.1-0.immutable-poco.0.ci.40" />
   </ItemGroup>
 </Project>
