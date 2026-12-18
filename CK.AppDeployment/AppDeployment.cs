@@ -322,14 +322,14 @@ public static partial class AppDeployment
         return EditProject( monitor, project, ( editor, root ) =>
         {
             // An XML comment only forbids "--": the name is written as it is.
-            var group = editor.AddXmlElement( root, $"""
+            var group = editor.AddXmlElement( monitor, root, $"""
                 <!-- The publication properties of the deployment '{deployment.Name.Replace( "--", "- -" )}' (CK.AppDeployment). -->
                 <PropertyGroup />
                 """ );
             foreach( var (name, value) in properties )
             {
                 if( group == null ) return false;
-                group = editor.AddXmlElement( group, $"<{name}>{XmlEncoding.EscapeText( value )}</{name}>" )?.ParentElement;
+                group = editor.AddXmlElement( monitor, group, $"<{name}>{XmlEncoding.EscapeText( value )}</{name}>" )?.ParentElement;
             }
             return group != null;
         } );
@@ -350,9 +350,11 @@ public static partial class AppDeployment
             monitor.Error( $"No <Project> root element in '{project}'." );
             return false;
         }
-        using( var editor = new SourceCodeEditor( monitor, r.SourceCode ) )
+        bool hasError = false;
+        using( monitor.OnError( () => hasError = true ) )
+        using( var editor = new SourceCodeEditor( r.SourceCode ) )
         {
-            if( !edit( editor, root ) || editor.HasError ) return false;
+            if( !edit( editor, root ) || hasError ) return false;
         }
         File.WriteAllText( project, r.SourceCode.ToString() );
         return true;
@@ -637,14 +639,14 @@ public static partial class AppDeployment
             {
                 var group = root.ElementsNamed( "ItemGroup", StringComparison.OrdinalIgnoreCase )
                                 .FirstOrDefault( g => g.GetAttribute( "Label", StringComparison.OrdinalIgnoreCase ) == EnginesLabel )
-                            ?? editor.AddXmlElement( root, $"""
+                            ?? editor.AddXmlElement( monitor, root, $"""
                                    <!-- The engines that the packages of the deployment '{deployment.Name.Replace( "--", "- -" )}' require (CK.AppDeployment). -->
                                    <ItemGroup Label="{EnginesLabel}" />
                                    """ );
                 foreach( var (id, version) in references )
                 {
                     if( group == null ) return false;
-                    group = editor.AddXmlElement( group, $"""<PackageReference Include={XmlEncoding.QuoteAttributeValue( id )} Version={XmlEncoding.QuoteAttributeValue( version )} />""" )?.ParentElement;
+                    group = editor.AddXmlElement( monitor, group, $"""<PackageReference Include={XmlEncoding.QuoteAttributeValue( id )} Version={XmlEncoding.QuoteAttributeValue( version )} />""" )?.ParentElement;
                 }
                 return group != null;
             } ) )
@@ -679,7 +681,7 @@ public static partial class AppDeployment
                 // on Windows ("..\X\X.csproj") must find its copy there too.
                 var referenced = new NormalizedPath( Path.GetFullPath( Path.Combine( source, include.Replace( '\\', '/' ) ) ) );
                 var actual = copies.TryGetValue( referenced, out var copy ) ? copy : referenced;
-                if( !editor.SetXmlAttribute( reference, "Include", Path.GetRelativePath( target, actual ), StringComparison.OrdinalIgnoreCase ) )
+                if( !editor.SetXmlAttribute( monitor, reference, "Include", Path.GetRelativePath( target, actual ), StringComparison.OrdinalIgnoreCase ) )
                 {
                     return false;
                 }

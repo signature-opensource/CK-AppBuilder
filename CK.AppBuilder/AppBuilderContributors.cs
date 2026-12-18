@@ -169,7 +169,7 @@ static class AppBuilderContributors
                 }
                 else before[t].Add( required );
             }
-            var visitor = new RelationVisitor( monitor, t, types, before );
+            var visitor = new RelationVisitor( t, types, before );
             success &= ResPackageRelationReader.Read( monitor, typeCache.Get( t ), ref visitor ) && visitor.Success;
         }
         if( !success ) return null;
@@ -207,14 +207,12 @@ static class AppBuilderContributors
     // the contributors of the builder are meaningful.
     struct RelationVisitor : IResPackageRelationVisitor
     {
-        readonly IActivityMonitor _monitor;
         readonly Type _type;
         readonly IReadOnlyList<Type> _types;
         readonly Dictionary<Type, List<Type>> _before;
 
-        public RelationVisitor( IActivityMonitor monitor, Type type, IReadOnlyList<Type> types, Dictionary<Type, List<Type>> before )
+        public RelationVisitor( Type type, IReadOnlyList<Type> types, Dictionary<Type, List<Type>> before )
         {
-            _monitor = monitor;
             _type = type;
             _types = types;
             _before = before;
@@ -223,17 +221,17 @@ static class AppBuilderContributors
 
         public bool Success { get; private set; }
 
-        public void OnPackage( ResPackageDescriptor.Ref package )
+        public void OnPackage( IActivityMonitor monitor, ResPackageDescriptor.Ref package )
         {
-            _monitor.Error( $"The App builder contributor '{_type.ToCSharpName()}' declares a package ('{package}'): a contributor is not in a package." );
+            monitor.Error( $"The App builder contributor '{_type.ToCSharpName()}' declares a package ('{package}'): a contributor is not in a package." );
             Success = false;
         }
 
-        public void OnRelation( ResRelationKind kind, ResPackageDescriptor.Ref target )
+        public void OnRelation( IActivityMonitor monitor, ResRelationKind kind, ResPackageDescriptor.Ref target )
         {
             if( kind is ResRelationKind.Children or ResRelationKind.Groups )
             {
-                _monitor.Error( $"The App builder contributor '{_type.ToCSharpName()}' declares [{kind}] ('{target}'): only [Requires] and [RequiredBy] order the contributors." );
+                monitor.Error( $"The App builder contributor '{_type.ToCSharpName()}' declares [{kind}] ('{target}'): only [Requires] and [RequiredBy] order the contributors." );
                 Success = false;
                 return;
             }
@@ -246,7 +244,7 @@ static class AppBuilderContributors
             {
                 if( !target.IsOptional )
                 {
-                    _monitor.Error( $"The App builder contributor '{_type.ToCSharpName()}' declares [{kind}] '{target}' that is not a contributor of the builder (a missing package reference?)." );
+                    monitor.Error( $"The App builder contributor '{_type.ToCSharpName()}' declares [{kind}] '{target}' that is not a contributor of the builder (a missing package reference?)." );
                     Success = false;
                 }
                 return;
