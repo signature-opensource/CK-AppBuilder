@@ -87,6 +87,11 @@ nothing to write in the "XXX.Builder" project. It runs them before the engine. O
 - **A constructor parameter is a requirement:** a contributor has one public constructor whose parameters are other
   contributors (an implicit `[Requires]`); they are created and run before it.
 
+`AppBuilderContributors.Create( monitor, folder )` and `AppBuilderContributors.Run( monitor, context, contributors )` are
+public for the tools that configure Apps as the build does without running it: the configurator's worker runs the
+contributors of the packages of a profile on the `AppBuilderContext` of an App, to get its engine configuration (the
+type sets of its clients).
+
 ## The engines
 
 The engines that the models of the Apps require (their `[RequiredEngine]`, and the ones these engines require) must be

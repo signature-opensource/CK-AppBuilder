@@ -14,8 +14,13 @@ namespace CK.Setup;
 /// (<see cref="AppBuilderContributorAttribute"/>), orders them like any resource group (their <c>[Requires]</c> and
 /// <c>[RequiredBy]</c> read by <see cref="ResPackageRelationReader"/>, their constructor parameters as implicit
 /// <c>[Requires]</c>), creates them in this order and runs them.
+/// <para>
+/// This is public for the tools that configure Apps as the build does without running it: the configurator's worker
+/// runs the contributors of its folder (the packages of a profile) on an <see cref="AppBuilderContext"/> that it creates,
+/// to get the engine configuration of an App (the type sets of its clients...).
+/// </para>
 /// </summary>
-static class AppBuilderContributors
+public static class AppBuilderContributors
 {
     /// <summary>
     /// Finds and creates the contributors of a folder, in the order of their requirements.
