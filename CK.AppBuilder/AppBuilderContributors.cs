@@ -28,16 +28,31 @@ public static class AppBuilderContributors
     public static IReadOnlyList<IAppBuilderContributor>? Create( IActivityMonitor monitor, string folder )
     {
         using var _ = monitor.OpenInfo( "Creating the App builder contributors." );
+        var order = FindTypes( monitor, folder );
+        return order == null ? null : Create( monitor, order );
+    }
+
+    /// <summary>
+    /// Finds the types of the contributors of a folder, in the order of their requirements. A contributor holds what it
+    /// computes: a tool that configures several Apps creates new ones for each of them (<see cref="Create(IActivityMonitor, IReadOnlyList{Type})"/>).
+    /// </summary>
+    public static IReadOnlyList<Type>? FindTypes( IActivityMonitor monitor, string folder )
+    {
         var types = Discover( monitor, folder );
-        if( types == null ) return null;
-        var order = Order( monitor, types );
-        if( order == null ) return null;
+        return types == null ? null : Order( monitor, types );
+    }
+
+    /// <summary>
+    /// Creates the contributors of types found by <see cref="FindTypes(IActivityMonitor, string)"/>.
+    /// </summary>
+    public static IReadOnlyList<IAppBuilderContributor>? Create( IActivityMonitor monitor, IReadOnlyList<Type> order )
+    {
         var created = new Dictionary<Type, IAppBuilderContributor>();
         var ordered = new List<IAppBuilderContributor>( order.Count );
         foreach( var t in order )
         {
             var ctor = t.GetConstructors()[0];
-            var args = ctor.GetParameters().Select( p => (object)created[types.First( p.ParameterType.IsAssignableFrom )] ).ToArray();
+            var args = ctor.GetParameters().Select( p => (object)created[order.First( p.ParameterType.IsAssignableFrom )] ).ToArray();
             IAppBuilderContributor c;
             try
             {

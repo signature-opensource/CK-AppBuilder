@@ -87,6 +87,17 @@ public class AppBuilderContributorsTests
     }
 
     [Test]
+    public void the_types_are_found_once_and_new_contributors_are_created_from_them()
+    {
+        var types = AppBuilderContributors.FindTypes( TestHelper.Monitor, TestHelper.BinFolder ).ShouldNotBeNull();
+        types.Select( t => t.Name ).ShouldBe( ["ZeroContributor", "FirstContributor", "SecondContributor", "ThirdContributor"] );
+        var first = AppBuilderContributors.Create( TestHelper.Monitor, types ).ShouldNotBeNull();
+        var second = AppBuilderContributors.Create( TestHelper.Monitor, types ).ShouldNotBeNull();
+        first.Select( c => c.GetType() ).ShouldBe( types );
+        second[0].ShouldNotBeSameAs( first[0] );
+    }
+
+    [Test]
     public void an_assembly_left_in_the_folder_by_an_earlier_build_is_ignored()
     {
         // A renamed project leaves its old assembly in the bin folder: it is not in the deps.json of the builder.

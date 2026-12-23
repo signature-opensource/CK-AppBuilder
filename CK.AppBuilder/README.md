@@ -90,7 +90,8 @@ nothing to write in the "XXX.Builder" project. It runs them before the engine. O
 `AppBuilderContributors.Create( monitor, folder )` and `AppBuilderContributors.Run( monitor, context, contributors )` are
 public for the tools that configure Apps as the build does without running it: the configurator's worker runs the
 contributors of the packages of a profile on the `AppBuilderContext` of an App, to get its engine configuration (the
-type sets of its clients).
+type sets of its clients). A contributor holds what it computes: such a tool finds their types once
+(`AppBuilderContributors.FindTypes`) and creates new ones for each App (`AppBuilderContributors.Create( monitor, types )`).
 
 ## The engines
 
