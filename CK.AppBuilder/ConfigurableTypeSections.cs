@@ -129,7 +129,7 @@ static class ConfigurableTypeSections
     /// <param name="description">The description of the model of the section.</param>
     /// <param name="path">The path of the section, relative to the configuration of the App.</param>
     /// <param name="section">The section when the configuration writes it.</param>
-    /// <returns>True on success, false on error (an invalid run value).</returns>
+    /// <returns>True on success, false on error (an invalid run value, a written value of the build).</returns>
     internal static bool Declare( IActivityMonitor monitor,
                                   AppConfiguration app,
                                   ConfigurationModelDescription description,
@@ -142,21 +142,29 @@ static class ConfigurableTypeSections
             return false;
         }
         app.DeclareInitSection( path );
-        if( section != null ) BurnCompileValues( app, description, section, path );
+        if( section != null && !BurnCompileValues( monitor, app, description, section, path ) ) return false;
         DeclareSecretsAndPerDeployment( app, description, path );
         foreach( var v in runValues ) app.DeclareRunValue( $"{path}:{v.Path}" );
         return true;
     }
 
-    // The Compile keys written in the section (a nested model is entered for its own Compile keys).
-    static void BurnCompileValues( AppConfiguration app, ConfigurationModelDescription d, ImmutableConfigurationSection s, string path )
+    // The Compile keys written in the section (a nested model is entered for its own Compile keys). A value that the build
+    // writes is an error: the section may be read whole, only the Compile view of the reader refuses it.
+    static bool BurnCompileValues( IActivityMonitor monitor, AppConfiguration app, ConfigurationModelDescription d, ImmutableConfigurationSection s, string path )
     {
+        bool success = true;
         foreach( var p in d.Properties )
         {
             if( s.TryGetSection( p.Name ) is not { } v ) continue;
-            if( p.Level == ConfigurationLevel.Compile ) app.AddCompileValue( $"{path}:{v.Key}" );
-            else if( p.Kind == ConfigurationPropertyKind.Model && p.Model != null ) BurnCompileValues( app, p.Model, v, $"{path}:{v.Key}" );
+            if( p.IsBuildOutput )
+            {
+                monitor.Error( ConfigurationModelReader.BuildOutputMessage( v.Path ) );
+                success = false;
+            }
+            else if( p.Level == ConfigurationLevel.Compile ) app.AddCompileValue( $"{path}:{v.Key}" );
+            else if( p.Kind == ConfigurationPropertyKind.Model && p.Model != null ) success &= BurnCompileValues( monitor, app, p.Model, v, $"{path}:{v.Key}" );
         }
+        return success;
     }
 
     // The secrets (ConfigurationSecretValue properties) and the values per deployment ([ConfigurationPerDeployment]) of a

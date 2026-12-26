@@ -63,6 +63,10 @@ public sealed class RunnerOptions : IConfigurationModel
     [Compile]
     public int Port { get; init; } = 80;
 
+    [Compile]
+    [ConfigurationBuildOutput]
+    public string? Computed { get; init; }
+
     [Run]
     public TimeSpan Timeout { get; set; }
 }
@@ -239,6 +243,7 @@ public class ConfigurableTypeSectionsTests
     [TestCase( """, "Runner": { "Unknown": 1 } """, "Unknown" )]
     [TestCase( """, "Runner": { "Delay": -1 } """, "'ckonf:Apps:$Back1:Runner:Delay' is negative." )]
     [TestCase( """, "Runner": { "Fast": true } """, "Fast" )]
+    [TestCase( """, "Runner": { "Options": { "Computed": "x" } } """, "'ckonf:Apps:$Back1:Runner:Options:Computed' is written by the build" )]
     public void an_invalid_section_of_a_singleton_is_an_error( string back1Keys, string expected )
     {
         // $Back1 doesn't hold the specialization: "Fast" is not a key.
